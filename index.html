@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="da">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Havelykke</title>
+  <meta name="description" content="Havelykke – et solo-flisespil om at anlægge en kolonihave / a solo tile-laying game about growing an allotment garden.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%B1%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Nunito:wght@400;600;800&display=swap">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <svg id="defs" width="0" height="0" aria-hidden="true" focusable="false"></svg>
+
+  <header class="top">
+    <div class="brand">
+      <svg class="logo" viewBox="-50 -50 100 100" aria-hidden="true">
+        <polygon points="0,-46 40,-23 40,23 0,46 -40,23 -40,-23" fill="#a8cf80" stroke="#2f4a32" stroke-width="4"/>
+        <path d="M0 30 V-2" stroke="#2f4a32" stroke-width="5" stroke-linecap="round"/>
+        <path d="M0 6 C-20 4 -24 -14 -22 -20 C-8 -20 0 -10 0 6Z" fill="#5d9a47"/>
+        <path d="M0 -2 C18 -4 24 -20 22 -28 C8 -28 0 -16 0 -2Z" fill="#7dbb55"/>
+      </svg>
+      <div>
+        <h1 data-i18n="title">Havelykke</h1>
+        <p class="sub" data-i18n="subtitle"></p>
+      </div>
+    </div>
+    <div class="stats">
+      <span id="turn" class="pill"></span>
+      <span id="seeds" class="pill seedpill"></span>
+    </div>
+    <nav class="menu">
+      <button id="btnRules" class="btn ghost-btn" data-i18n="rules"></button>
+      <button id="btnNew" class="btn ghost-btn" data-i18n="newGame"></button>
+      <button id="btnLang" class="btn lang"></button>
+    </nav>
+  </header>
+
+  <main class="layout">
+    <section class="board-wrap">
+      <svg id="board" role="img" aria-label="Have"></svg>
+      <div class="board-ctrls">
+        <button id="zIn" class="btn icon" data-i18n-title="zoomIn">+</button>
+        <button id="zOut" class="btn icon" data-i18n-title="zoomOut">−</button>
+        <button id="zFit" class="btn icon" data-i18n-title="recenter">◎</button>
+      </div>
+      <div id="toast" role="status" aria-live="polite"></div>
+    </section>
+    <aside class="side">
+      <section id="actions" class="card actions"></section>
+      <section class="card">
+        <h2 data-i18n="market"></h2>
+        <div id="market" class="market"></div>
+        <p class="small" data-i18n="marketHint"></p>
+      </section>
+      <section class="card">
+        <h2><span data-i18n="score"></span> <small class="muted" data-i18n="liveNote"></small></h2>
+        <div id="score"></div>
+      </section>
+    </aside>
+  </main>
+
+  <dialog id="rulesDlg" class="dlg">
+    <button id="btnCloseRules" class="btn icon close" data-i18n-title="close">✕</button>
+    <div id="rulesBody" class="rules"></div>
+  </dialog>
+  <dialog id="finalDlg" class="dlg"><div id="finalBody"></div></dialog>
+
+  <script src="js/i18n.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/ui.js"></script>
+</body>
+</html>

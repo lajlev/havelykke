@@ -1,0 +1,19 @@
+# Third-party rulebook (copyrighted) - never publish
+*.pdf
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.idea/
+.vscode/
+
+# Dependencies / build
+node_modules/
+dist/
+
+# Local env / secrets
+.env
+.env.*
+*.log
