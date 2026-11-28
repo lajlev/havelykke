@@ -47,6 +47,8 @@
       hintPlaceTile: 'Tryk på et lysende felt for at plante flisen.',
       hintPlaceTileGhost: 'Drej flisen (eller tryk på den igen), og tryk så "Plant flisen".',
       hintPlaceToken: 'Sæt {creature} på en lysende flise, eller læg den tilbage.',
+      hintConfirmToken: 'Tryk igen på flisen (eller ✓) for at sætte {creature} dér. Tryk på en anden flise for at flytte den.',
+      tapAgain: 'Tryk igen for at bekræfte',
       hintNoTarget: 'Ingen flise kan tage {creature}. Læg brikken tilbage i posen.',
       hintNoToken: 'Der er ingen dyrebrik. Fortsæt til næste tur.',
       hintEnd: 'Sæsonen er slut! Se din slutscore.',
@@ -55,7 +57,7 @@
       ev_auto: 'Myldretid! Fire ens brikker ({creature}) er skiftet automatisk.',
       ev_three: 'Myldretid: tre ens brikker ({creature}) er skiftet ud.',
       ev_natureWipe: 'Frøpose brugt: {n} brikker skiftet.',
-      ev_seed: 'Hjertebed! Du får en frøpose 🌱',
+      ev_seed: 'Hjertebed! Du får en frøpose <img class="ico" src="assets/art/icon_seed.webp" width="20" height="20" alt="">',
       ev_discard: 'Brikken er lagt tilbage i posen.',
       ev_noTarget: 'Ingen plads til {creature} i haven.',
       // score
@@ -114,7 +116,9 @@
       tableBy_robin: 'Antal enlige',
       tableBy_butterfly: 'Arter rundt om',
       points: 'Point',
-      each: 'hver',
+      each: 'pr. par',
+      collapse: 'Skjul planteskolen',
+      expand: 'Vis planteskolen',
       perButterfly: '1 point pr. art',
       rulesTitle: 'Sådan spiller du Havelykke',
       titlesHdr: 'Titler',
@@ -128,7 +132,7 @@
         '<li><b>Sæt dyret:</b> på en flise uden dyr, der viser det dyr. Kan eller vil du ikke, lægger du brikken tilbage i posen.</li>' +
         '<li><b>Planteskolen fyldes op:</b> det par, du tog, fjernes. Flisen og brikken længst fra bunken (til højre) fjernes også. Resten rykker mod højre, og to nye fliser og to nye brikker kommer ind fra venstre.</li></ol>' +
         '<h3>Myldretid</h3><p>Er alle fire dyr i planteskolen ens, skiftes de automatisk. Er tre ens, må du én gang pr. tur skifte de tre ud gratis.</p>' +
-        '<h3>Frøposer 🌱</h3><p>Fliser med kun én slags bed og ét dyr er <b>hjertebede</b>. Sætter du dyret på et hjertebed, får du en frøpose. Brug en frøpose før du vælger til:</p>' +
+        '<h3>Frøposer <img class="ico" src="assets/art/icon_seed.webp" width="24" height="24" alt=""></h3><p>Fliser med kun én slags bed og ét dyr er <b>hjertebede</b> <img class="ico" src="assets/art/icon_heart.webp" width="20" height="20" alt="">. Sætter du dyret på et hjertebed, får du en frøpose. Brug en frøpose før du vælger til:</p>' +
         '<ul><li><b>Frit valg:</b> tag en vilkårlig flise og en vilkårlig dyrebrik, også fra forskellige søjler.</li>' +
         '<li><b>Skift brikker:</b> skift så mange af de fire dyrebrikker, du vil.</li></ul><p>Hver ubrugt frøpose giver 1 point til sidst.</p>' +
         '<h3>Point</h3><ul><li><b>Dyr:</b> efter mønstrene nedenfor.</li>' +
@@ -178,6 +182,8 @@
       hintPlaceTile: 'Tap a glowing space to plant the tile.',
       hintPlaceTileGhost: 'Rotate the tile (or tap it again), then press "Plant tile".',
       hintPlaceToken: 'Put the {creature} on a glowing tile, or return it.',
+      hintConfirmToken: 'Tap the tile again (or ✓) to place the {creature} there. Tap another tile to move it.',
+      tapAgain: 'Tap again to confirm',
       hintNoTarget: 'No tile can take the {creature}. Return the token to the bag.',
       hintNoToken: 'There is no creature token. Continue to the next turn.',
       hintEnd: 'The season is over! See your final score.',
@@ -185,7 +191,7 @@
       ev_auto: 'Swarm time! Four matching tokens ({creature}) were swapped automatically.',
       ev_three: 'Swarm time: three matching tokens ({creature}) were swapped.',
       ev_natureWipe: 'Seed packet used: {n} tokens swapped.',
-      ev_seed: 'Heart bed! You gain a seed packet 🌱',
+      ev_seed: 'Heart bed! You gain a seed packet <img class="ico" src="assets/art/icon_seed.webp" width="20" height="20" alt="">',
       ev_discard: 'The token went back into the bag.',
       ev_noTarget: 'No room for the {creature} in your garden.',
       score: 'Score',
@@ -241,7 +247,9 @@
       tableBy_robin: 'Number of loners',
       tableBy_butterfly: 'Types around it',
       points: 'Points',
-      each: 'each',
+      each: 'per pair',
+      collapse: 'Hide the nursery',
+      expand: 'Show the nursery',
       perButterfly: '1 point per type',
       rulesTitle: 'How to play Havelykke',
       titlesHdr: 'Titles',
@@ -255,7 +263,7 @@
         '<li><b>Place the creature:</b> on a tile without a creature that shows that creature. If you can\'t or won\'t, return it to the bag.</li>' +
         '<li><b>The nursery refills:</b> the pair you took is gone. The tile and token furthest from the stack (on the right) are removed too. The rest slide right, and two new tiles and two new tokens come in from the left.</li></ol>' +
         '<h3>Swarm time</h3><p>If all four creatures in the nursery are the same, they are swapped automatically. If three are the same, you may swap those three for free once per turn.</p>' +
-        '<h3>Seed packets 🌱</h3><p>Tiles with a single bed type and a single creature are <b>heart beds</b>. Placing that creature on a heart bed earns you a seed packet. Spend one before picking to:</p>' +
+        '<h3>Seed packets <img class="ico" src="assets/art/icon_seed.webp" width="24" height="24" alt=""></h3><p>Tiles with a single bed type and a single creature are <b>heart beds</b> <img class="ico" src="assets/art/icon_heart.webp" width="20" height="20" alt="">. Placing that creature on a heart bed earns you a seed packet. Spend one before picking to:</p>' +
         '<ul><li><b>Free pick:</b> take any tile and any creature token, even from different columns.</li>' +
         '<li><b>Swap tokens:</b> swap as many of the four creature tokens as you like.</li></ul><p>Each unused seed packet is worth 1 point at the end.</p>' +
         '<h3>Scoring</h3><ul><li><b>Creatures:</b> by the patterns below.</li>' +

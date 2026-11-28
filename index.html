@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Havelykke</title>
   <meta name="description" content="Havelykke – et solo-flisespil om at anlægge en kolonihave / a solo tile-laying game about growing an allotment garden.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%B1%3C/text%3E%3C/svg%3E">
+  <link rel="icon" type="image/webp" href="assets/art/icon_seed.webp">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Nunito:wght@400;600;800&display=swap">
   <link rel="stylesheet" href="css/styles.css">
@@ -15,12 +15,7 @@
 
   <header class="top">
     <div class="brand">
-      <svg class="logo" viewBox="-50 -50 100 100" aria-hidden="true">
-        <polygon points="0,-46 40,-23 40,23 0,46 -40,23 -40,-23" fill="#a8cf80" stroke="#2f4a32" stroke-width="4"/>
-        <path d="M0 30 V-2" stroke="#2f4a32" stroke-width="5" stroke-linecap="round"/>
-        <path d="M0 6 C-20 4 -24 -14 -22 -20 C-8 -20 0 -10 0 6Z" fill="#5d9a47"/>
-        <path d="M0 -2 C18 -4 24 -20 22 -28 C8 -28 0 -16 0 -2Z" fill="#7dbb55"/>
-      </svg>
+      <img class="logo" src="assets/art/title.webp" width="720" height="252" alt="">
       <div>
         <h1 data-i18n="title">Havelykke</h1>
         <p class="sub" data-i18n="subtitle"></p>
@@ -41,28 +36,34 @@
     <section class="board-wrap">
       <svg id="board" role="img" aria-label="Have"></svg>
       <div class="board-ctrls">
+        <button id="zPlace" class="btn icon plant" data-i18n-title="place" hidden><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <button id="zIn" class="btn icon" data-i18n-title="zoomIn">+</button>
         <button id="zOut" class="btn icon" data-i18n-title="zoomOut">−</button>
         <button id="zFit" class="btn icon" data-i18n-title="recenter">◎</button>
       </div>
       <div id="toast" role="status" aria-live="polite"></div>
     </section>
-    <aside class="side">
-      <section id="actions" class="card actions"></section>
-      <section class="card">
-        <h2 data-i18n="market"></h2>
+    <section id="actions" class="card actions"></section>
+    <section id="nursery" class="card nursery">
+      <h2 class="nursery-head">
+        <button id="nurseryToggle" class="sheet-toggle" aria-controls="nurseryBody" aria-expanded="true">
+          <span data-i18n="market"></span><span id="deckCount" class="deckcount"></span><span class="chev" aria-hidden="true"></span>
+        </button>
+      </h2>
+      <div id="nurseryBody">
+        <div id="sheetActions" class="sheet-actions"></div>
         <div id="market" class="market"></div>
         <p class="small" data-i18n="marketHint"></p>
-      </section>
-      <section class="card">
-        <h2><span data-i18n="score"></span> <small class="muted" data-i18n="liveNote"></small></h2>
-        <div id="score"></div>
-      </section>
-    </aside>
+      </div>
+    </section>
+    <section class="card scorecard">
+      <h2><span data-i18n="score"></span> <small class="muted" data-i18n="liveNote"></small></h2>
+      <div id="score"></div>
+    </section>
   </main>
 
-  <dialog id="rulesDlg" class="dlg">
-    <button id="btnCloseRules" class="btn icon close" data-i18n-title="close">✕</button>
+  <dialog id="rulesDlg" class="dlg rulesdlg">
+    <div class="dlg-bar"><button id="btnCloseRules" class="btn icon close" data-i18n-title="close">✕</button></div>
     <div id="rulesBody" class="rules"></div>
   </dialog>
   <dialog id="finalDlg" class="dlg"><div id="finalBody"></div></dialog>

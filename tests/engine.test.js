@@ -95,6 +95,22 @@ test('game flow rejects illegal moves; keystone token earns a seed packet', func
   assert.strictEqual(g.turn, 2);
   assert.strictEqual(g.phase, 'choose');
 });
+test('token preview is UI-only: looking up targets changes nothing, the seed packet comes on confirm', function () {
+  var g = HL.newGame(7);
+  assert(HL.selectPair(g, 0));
+  g.held.tile = { id: 'x', terrains: ['pond'], creatures: ['frog'], keystone: true };
+  g.held.token = 'frog';
+  assert(HL.placeTile(g, K(1, 0), 0));
+  var before = JSON.stringify(g);
+  // what the UI calls to show and move a preview
+  assert(HL.validTokenTargets(g.board, 'frog').indexOf(K(1, 0)) >= 0);
+  assert(HL.canHoldToken(g.board[K(1, 0)], 'frog'));
+  assert.strictEqual(JSON.stringify(g), before, 'previewing must not change the game');
+  assert.strictEqual(g.nature, 0);
+  assert.strictEqual(g.board[K(1, 0)].token, null);
+  assert(HL.placeToken(g, K(1, 0)), 'confirm');
+  assert.strictEqual(g.nature, 1);
+});
 
 console.log('Market & solo rules');
 test('solo refill removes taken + furthest, slides right, adds 2 at the stack side', function () {
