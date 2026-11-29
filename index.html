@@ -13,55 +13,63 @@
 <body>
   <svg id="defs" width="0" height="0" aria-hidden="true" focusable="false"></svg>
 
-  <header class="top">
-    <div class="brand">
-      <img class="logo" src="assets/art/title.webp" width="720" height="252" alt="">
-      <div>
-        <h1 data-i18n="title">Havelykke</h1>
-        <p class="sub" data-i18n="subtitle"></p>
-      </div>
-    </div>
-    <div class="stats">
-      <span id="turn" class="pill"></span>
-      <span id="seeds" class="pill seedpill"></span>
-    </div>
-    <nav class="menu">
-      <button id="btnRules" class="btn ghost-btn" data-i18n="rules"></button>
-      <button id="btnNew" class="btn ghost-btn" data-i18n="newGame"></button>
-      <button id="btnLang" class="btn lang"></button>
-    </nav>
-  </header>
-
   <main class="layout">
+    <h1 class="sr-only" data-i18n="title">Havelykke</h1>
     <section class="board-wrap">
       <svg id="board" role="img" aria-label="Have"></svg>
+      <button id="btnMenu" class="btn icon fab menu-btn" data-i18n-title="menu" aria-haspopup="dialog" aria-controls="drawer">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+      </button>
+      <div class="hud" aria-live="polite">
+        <span id="hudTurn" class="hud-item"></span>
+        <span id="hudSeeds" class="hud-item"></span>
+      </div>
       <div class="board-ctrls">
         <button id="zPlace" class="btn icon plant" data-i18n-title="place" hidden><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <button id="zIn" class="btn icon" data-i18n-title="zoomIn">+</button>
         <button id="zOut" class="btn icon" data-i18n-title="zoomOut">−</button>
         <button id="zFit" class="btn icon" data-i18n-title="recenter">◎</button>
       </div>
+      <section id="actions" class="inhand" aria-label="I hånden"></section>
       <div id="toast" role="status" aria-live="polite"></div>
     </section>
-    <section id="actions" class="card actions"></section>
-    <section id="nursery" class="card nursery">
-      <h2 class="nursery-head">
+    <section id="nursery" class="nursery">
+      <div class="nursery-head">
         <button id="nurseryToggle" class="sheet-toggle" aria-controls="nurseryBody" aria-expanded="true">
-          <span data-i18n="market"></span><span id="deckCount" class="deckcount"></span><span class="chev" aria-hidden="true"></span>
+          <span class="nursery-title" data-i18n="market"></span><span id="deckCount" class="deckcount"></span><span class="chev" aria-hidden="true"></span>
         </button>
-      </h2>
-      <div id="nurseryBody">
         <div id="sheetActions" class="sheet-actions"></div>
-        <div id="market" class="market"></div>
-        <p class="small" data-i18n="marketHint"></p>
       </div>
-    </section>
-    <section class="card scorecard">
-      <h2><span data-i18n="score"></span> <small class="muted" data-i18n="liveNote"></small></h2>
-      <div id="score"></div>
+      <div id="nurseryBody">
+        <div id="market" class="market"></div>
+      </div>
     </section>
   </main>
 
+  <dialog id="drawer" class="drawer">
+    <div class="drawer-head">
+      <img class="drawer-art" src="assets/art/title.webp" width="720" height="252" alt="">
+      <button id="btnCloseMenu" class="btn icon close" data-i18n-title="closeMenu">✕</button>
+      <h2 data-i18n="title">Havelykke</h2>
+      <p class="sub" data-i18n="subtitle"></p>
+    </div>
+    <div class="drawer-stats">
+      <span id="dTurn" class="pill"></span>
+      <span id="dSeeds" class="pill"></span>
+    </div>
+    <nav class="drawer-menu">
+      <button id="btnGameRules" class="btn menu-item" data-i18n="gameRules"></button>
+      <button id="btnRules" class="btn menu-item" data-i18n="fullRules"></button>
+      <button id="btnNew" class="btn menu-item" data-i18n="newGame"></button>
+      <button id="btnLang" class="btn menu-item lang"></button>
+    </nav>
+    <section class="drawer-score">
+      <h3 data-i18n="score"></h3>
+      <div id="score"></div>
+    </section>
+  </dialog>
+
+  <dialog id="startDlg" class="dlg startdlg"><div id="startBody"></div></dialog>
   <dialog id="rulesDlg" class="dlg rulesdlg">
     <div class="dlg-bar"><button id="btnCloseRules" class="btn icon close" data-i18n-title="close">✕</button></div>
     <div id="rulesBody" class="rules"></div>

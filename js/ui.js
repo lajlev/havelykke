@@ -153,7 +153,7 @@
     var vp = document.getElementById('vp');
     if (vp) vp.setAttribute('transform', 'translate(' + ui.view.x.toFixed(1) + ',' + ui.view.y.toFixed(1) + ') scale(' + ui.view.s.toFixed(3) + ')');
   }
-  function fitView() {
+  function fitView(animate) {
     var svg = $('#board'), r = svg.getBoundingClientRect();
     if (!r.width || !r.height) return;
     var keys = Object.keys(g.board).concat(HL.validTilePositions(g.board));
@@ -161,13 +161,21 @@
     keys.forEach(function (k) { var p = hexToPixel(k); minx = Math.min(minx, p[0]); maxx = Math.max(maxx, p[0]); miny = Math.min(miny, p[1]); maxy = Math.max(maxy, p[1]); });
     var bw = maxx - minx + SIZE * 2.2, bh = maxy - miny + SIZE * 2.4;
     var s = Math.max(0.3, Math.min(1.25, r.width / bw, r.height / bh));
-    ui.view.s = s;
-    ui.view.x = r.width / 2 - (minx + maxx) / 2 * s;
-    ui.view.y = r.height / 2 - (miny + maxy) / 2 * s;
-    applyView();
+    var to = { s: s, x: r.width / 2 - (minx + maxx) / 2 * s, y: r.height / 2 - (miny + maxy) / 2 * s };
+    cancelAnimationFrame(ui.tween || 0); ui.tween = 0;
+    if (animate !== true || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { ui.view.s = to.s; ui.view.x = to.x; ui.view.y = to.y; applyView(); return; }
+    // gentle glide to the new fit when the layout changes size (nursery shown/hidden)
+    var from = { s: ui.view.s, x: ui.view.x, y: ui.view.y }, t0 = performance.now(), D = 320;
+    (function step(now) {
+      var k = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - k, 3);
+      ui.view.s = from.s + (to.s - from.s) * e; ui.view.x = from.x + (to.x - from.x) * e; ui.view.y = from.y + (to.y - from.y) * e;
+      applyView();
+      ui.tween = k < 1 ? requestAnimationFrame(step) : 0;
+    })(t0);
   }
   function zoomAt(cx, cy, ns) {
     ns = Math.max(0.25, Math.min(2.5, ns));
+    cancelAnimationFrame(ui.tween || 0); ui.tween = 0;
     var wx = (cx - ui.view.x) / ui.view.s, wy = (cy - ui.view.y) / ui.view.s;
     ui.view.s = ns; ui.view.x = cx - wx * ns; ui.view.y = cy - wy * ns;
     applyView();
@@ -183,6 +191,7 @@
       drag = { x: pointers[id][0], y: pointers[id][1], vx: ui.view.x, vy: ui.view.y };
     }
     svg.addEventListener('pointerdown', function (e) {
+      cancelAnimationFrame(ui.tween || 0); ui.tween = 0;
       if (count() === 0) ui.dragged = false;
       pointers[e.pointerId] = local(e);
       if (count() === 1) startDrag();
@@ -292,39 +301,39 @@
   }
 
   // ---------- panels ----------
-  function btn(action, label, cls, disabled) {
-    return '<button class="btn ' + (cls || '') + '" data-action="' + action + '"' + (disabled ? ' disabled' : '') + '>' + label + '</button>';
+  function btn(action, label, cls, disabled, title) {
+    return '<button class="btn ' + (cls || '') + '" data-action="' + action + '"' + (title ? ' title="' + esc(title) + '" aria-label="' + esc(title) + '"' : '') + (disabled ? ' disabled' : '') + '>' + label + '</button>';
   }
+  // The "in hand" panel floats on the board while placing (no instruction text, just pieces and buttons).
+  // While choosing, the seed-packet actions sit in the nursery header instead.
   function renderActions() {
-    var h = '', hint = '';
+    var h = '', chooseH = '', modeHint = '';
     if (g.phase === 'choose') {
       if (ui.mode === 'free') {
-        hint = ui.free.tile == null ? t('hintFreeTile') : t('hintFreeToken');
-        h += btn('cancelMode', t('cancel'), 'ghost-btn');
+        modeHint = ui.free.tile == null ? t('hintFreeTile') : t('hintFreeToken');
+        chooseH += btn('cancelMode', t('cancel'), 'ghost-btn');
       } else if (ui.mode === 'wipe') {
-        hint = t('hintWipe');
-        h += btn('confirmWipe', t('confirm'), 'primary', !Object.keys(ui.wipe).length) + btn('cancelMode', t('cancel'), 'ghost-btn');
+        modeHint = t('hintWipe');
+        chooseH += btn('confirmWipe', t('confirm'), 'primary', !Object.keys(ui.wipe).length) + btn('cancelMode', t('cancel'), 'ghost-btn');
       } else {
-        hint = t('hintChoose');
         var three = HL.threeOfAKind(g);
-        if (three) h += btn('three', '🌀 ' + t('wipeThree'), 'warn');
-        h += btn('free', seedIcon(20) + ' ' + t('natureFree'), 'seed', g.nature < 1) + btn('wipe', seedIcon(20) + ' ' + t('natureWipe'), 'seed', g.nature < 1);
+        if (three) chooseH += btn('three', '🌀 ' + t('wipeThree'), 'warn');
+        chooseH += btn('free', seedIcon(20) + ' ' + t('natureFree'), 'seed', g.nature < 1) + btn('wipe', seedIcon(20) + ' ' + t('natureWipe'), 'seed', g.nature < 1);
       }
     } else if (g.phase === 'placeTile') {
-      hint = ui.ghost ? t('hintPlaceTileGhost') : t('hintPlaceTile');
-      h += btn('rotL', '⟲', 'icon', !ui.ghost) + btn('rotR', '⟳', 'icon', !ui.ghost) + btn('place', t('place'), 'primary', !ui.ghost) + btn('undo', t('undo'), 'ghost-btn');
+      h += btn('rotL', '⟲', 'icon', !ui.ghost, t('rotL')) + btn('rotR', '⟳', 'icon', !ui.ghost, t('rotR')) +
+        btn('place', t('place'), 'primary', !ui.ghost) + btn('undo', t('undo'), 'ghost-btn');
     } else if (g.phase === 'placeToken') {
       var c = g.held.token;
-      if (!c) { hint = t('hintNoToken'); h += btn('discard', t('continueBtn'), 'primary'); }
-      else if (!HL.validTokenTargets(g.board, c).length) { hint = t('hintNoTarget', { creature: cname(c) }); h += btn('discard', t('discardToken'), 'primary'); }
-      else { hint = ui.tokPreview ? t('hintConfirmToken', { creature: cname(c) }) : t('hintPlaceToken', { creature: cname(c) }); h += btn('discard', t('discardToken'), 'ghost-btn'); }
+      if (!c) h += btn('discard', t('continueBtn'), 'primary');
+      else if (!HL.validTokenTargets(g.board, c).length) h += btn('discard', t('discardToken'), 'primary', false, t('hintNoTarget', { creature: t('creature_' + c) }));
+      else h += btn('place', t('confirmTok'), 'primary', !ui.tokPreview) + btn('discard', t('discardToken'), 'ghost-btn');
     } else {
-      hint = t('hintEnd');
       h += btn('final', t('score'), 'primary');
     }
     var held = '';
     if (g.held) {
-      held = '<div class="held"><span class="label">' + t('held') + '</span>' +
+      held = '<div class="held" title="' + esc(t('held')) + '">' +
         (g.phase === 'placeTile' ? miniTile(g.held.tile, ui.ghost ? ui.ghost.rot : 0) : '') + miniToken(g.held.token) + '</div>';
     }
     var zp = $('#zPlace');
@@ -332,15 +341,15 @@
     zp.hidden = !(g.phase === 'placeTile' || tokPhase);
     zp.disabled = g.phase === 'placeTile' ? !ui.ghost : !ui.tokPreview;
     zp.title = t(g.phase === 'placeToken' ? 'confirm' : 'place'); zp.setAttribute('aria-label', zp.title);
-    $('#actions').innerHTML = '<p class="hint">' + hint + '</p>' + held + '<div class="btns">' + h + '</div>';
-    // Phones: while choosing, the same hint and seed-packet buttons also sit inside the bottom sheet.
-    $('#sheetActions').innerHTML = g.phase === 'choose' ? '<p class="hint">' + hint + '</p><div class="btns">' + h + '</div>' : '';
+    $('#actions').innerHTML = g.phase === 'choose' ? '' : held + '<div class="btns">' + h + '</div>';
+    $('#actions').setAttribute('aria-label', t('held'));
+    $('#sheetActions').innerHTML = g.phase === 'choose' ? (modeHint ? '<p class="mode-hint">' + modeHint + '</p>' : '') + '<div class="btns">' + chooseH + '</div>' : '';
   }
   function renderMarket() {
     var m = g.market, active = g.phase === 'choose';
     var h = '<div class="stack" title="' + esc(t('tilesLeft', { n: g.deck.length })) + '"><svg viewBox="-30 -40 60 80" class="stack-art">' +
       [12, 6, 0].map(function (o) { return '<polygon transform="translate(0,' + (o - 4) + ')" points="' + poly(HEX_ANG, 24) + '" fill="#d8c7a0" stroke="#7d6a48" stroke-width="1.5"/>'; }).join('') +
-      '</svg><span>' + t('stack') + '<br><b>' + g.deck.length + '</b></span></div>';
+      '</svg><b>' + g.deck.length + '</b></div>';
     for (var i = 0; i < 4; i++) {
       var cls = 'slot';
       if (!active) cls += ' inactive';
@@ -360,40 +369,45 @@
     tg.setAttribute('aria-expanded', String(!ui.sheetCollapsed));
     tg.title = t(ui.sheetCollapsed ? 'expand' : 'collapse');
   }
-  // The nursery is big while choosing a pair (a band under the board on desktop, a bottom sheet on phones)
-  // and compact during placement, so the garden gets the room.
+  // While choosing, the nursery sits under the board (a collapsible sheet on phones). Once a pair is
+  // picked it is hidden until the next choosing phase, so the garden gets the room.
   function isPhone() { return window.matchMedia('(max-width: 900px)').matches; }
   function applyLayout() {
     var choosing = !!g && g.phase === 'choose', b = document.body;
     var was = b.classList.contains('choosing'), wasCol = b.classList.contains('sheet-collapsed');
     b.classList.toggle('choosing', choosing);
-    b.classList.toggle('sheet-collapsed', choosing && !!ui.sheetCollapsed);
-    if (choosing && isPhone()) {
-      b.style.setProperty('--sheet-h', $('#nursery').offsetHeight + 'px');
-      b.style.setProperty('--top-h', $('.top').offsetHeight + 'px');
-    }
-    if (was !== choosing || wasCol !== b.classList.contains('sheet-collapsed')) requestAnimationFrame(fitView);
+    b.classList.toggle('placing', !!g && (g.phase === 'placeTile' || g.phase === 'placeToken'));
+    b.classList.toggle('ended', !!g && g.phase === 'end');
+    b.classList.toggle('sheet-collapsed', choosing && isPhone() && !!ui.sheetCollapsed);
+    if (was !== choosing || wasCol !== b.classList.contains('sheet-collapsed')) requestAnimationFrame(function () { fitView(true); });
   }
+  function vbadge(c, v) { return '<span class="vbadge" style="--c:' + CCOLOR[c] + '" title="' + esc(t('variantLbl', { v: v })) + '">' + v + '</span>'; }
+  function vname(c, v) { return t('v_' + c + '_' + v + '_name'); }
+  // Score: just icon, name and points.
   function scoreTable(sc) {
-    var h = '<table class="score"><tbody><tr class="sec"><th colspan="3">' + t('creaturesHdr') + '</th></tr>';
+    var vs = sc.variants || HL.defaultVariants();
+    var h = '<table class="score"><tbody><tr class="sec"><th colspan="2">' + t('creaturesHdr') + '</th></tr>';
     HL.CREATURES.forEach(function (c) {
-      var s = sc.creatures[c];
-      h += '<tr><td><span class="dot" style="--c:' + CCOLOR[c] + '">' + iconHTML(c, 22) + '</span> ' + t('ruleName_' + c) + '</td><td class="muted">' + t('count_' + c + (s.count === 1 ? '_one' : ''), { n: s.count }) + '</td><td class="pts">' + s.points + '</td></tr>';
+      h += '<tr><td><span class="dot" style="--c:' + CCOLOR[c] + '">' + iconHTML(c, 22) + '</span> ' + vname(c, vs[c]) + ' ' + vbadge(c, vs[c]) + '</td><td class="pts">' + sc.creatures[c].points + '</td></tr>';
     });
-    h += '<tr class="sec"><th colspan="3">' + t('terrainsHdr') + '</th></tr>';
+    h += '<tr class="sec"><th colspan="2">' + t('terrainsHdr') + '</th></tr>';
     HL.TERRAINS.forEach(function (x) {
-      var s = sc.terrains[x];
-      h += '<tr><td><span class="sw" style="background-image:url(' + ART + 'tex_' + x + '.webp)"></span> ' + t('terrain_' + x) + '</td><td class="muted">' + s.largest + (s.bonus ? ' <em>' + t('bonus', { n: s.bonus }) + '</em>' : '') + '</td><td class="pts">' + s.points + '</td></tr>';
+      h += '<tr><td><span class="sw" style="background-image:url(' + ART + 'tex_' + x + '.webp)"></span> ' + t('terrain_' + x) + '</td><td class="pts">' + sc.terrains[x].points + '</td></tr>';
     });
-    h += '<tr class="seedrow"><td>' + seedIcon(20) + ' ' + t('seedsHdr') + '</td><td></td><td class="pts">' + sc.nature + '</td></tr>';
-    h += '<tr class="tot"><td>' + t('total') + '</td><td></td><td class="pts">' + sc.total + '</td></tr></tbody></table>';
+    h += '<tr class="seedrow"><td>' + seedIcon(20) + ' ' + t('seedsHdr') + '</td><td class="pts">' + sc.nature + '</td></tr>';
+    h += '<tr class="tot"><td>' + t('total') + '</td><td class="pts">' + sc.total + '</td></tr></tbody></table>';
     return h;
   }
   function renderScore() { $('#score').innerHTML = scoreTable(HL.score(g)); }
-  function renderHeader() {
-    $('#turn').textContent = t('turn', { n: g.phase === 'end' ? g.maxTurns : g.turn, max: g.maxTurns });
-    $('#seeds').innerHTML = seedIcon(22) + ' <b>' + g.nature + '</b> <span class="lbl">' + t('seedsShort') + '</span>';
-    $('#seeds').title = t('seeds');
+  var TURN_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#f6cf5a" stroke="#7d6a48" stroke-width="2"/><path d="M12 7v5l3.5 2.2" stroke="#2f4a32" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>';
+  function renderHud() {
+    var n = g.phase === 'end' ? g.maxTurns : g.turn;
+    $('#hudTurn').innerHTML = TURN_SVG + '<b>' + n + '</b><small>/' + g.maxTurns + '</small>';
+    $('#hudTurn').title = t('turn', { n: n, max: g.maxTurns });
+    $('#hudSeeds').innerHTML = seedIcon(22) + '<b>' + g.nature + '</b>';
+    $('#hudSeeds').title = t('seeds') + ': ' + g.nature;
+    $('#dTurn').textContent = t('turn', { n: n, max: g.maxTurns });
+    $('#dSeeds').innerHTML = seedIcon(20) + ' <b>' + g.nature + '</b> ' + t('seedsShort');
   }
   function applyStaticText() {
     document.documentElement.lang = lang;
@@ -401,30 +415,79 @@
     document.querySelectorAll('[data-i18n]').forEach(function (el) { el.textContent = t(el.getAttribute('data-i18n')); });
     document.querySelectorAll('[data-i18n-title]').forEach(function (el) { el.title = t(el.getAttribute('data-i18n-title')); el.setAttribute('aria-label', el.title); });
     var lb = $('#btnLang');
-    lb.textContent = t('langToggle'); lb.title = t('langToggleTitle');
+    lb.textContent = (lang === 'da' ? 'English' : 'Dansk'); lb.title = t('langToggleTitle');
   }
   function render() {
-    renderHeader(); renderMarket(); renderActions(); renderBoard(); renderScore(); applyLayout();
+    renderHud(); renderMarket(); renderActions(); renderBoard(); renderScore(); applyLayout();
     if ($('#rulesDlg').open) fillRules();
     if ($('#finalDlg').open) fillFinal();
+    if ($('#startDlg').open) fillStart();
   }
 
-  // Point tables as wrapping chips (size on top, points below), so they never overflow a card.
-  function tableHtml(c) {
-    if (c === 'butterfly') return '<p class="tbl-note">' + t('perButterfly') + ' (0–5)</p>';
-    var tbl = HL.TABLES[c], chips = '';
-    for (var n = 1; n < tbl.length; n++) {
-      var capped = c !== 'bee' && c !== 'hedgehog' && n === tbl.length - 1;
-      chips += '<span class="chip"><i>' + n + (capped ? '+' : '') + '</i><b>' + tbl[n] + '</b></span>';
+  // ---------- variant point tables & small diagrams ----------
+  // tiny hex cluster (axial cells), used for the bee shape and ring variants
+  function clusterSVG(cells, centre) {
+    var r = 6.5, pts = cells.map(function (c) { return [r * SQ3 * (c[0] + c[1] / 2), r * 1.5 * c[1]]; });
+    var all = pts.concat(centre ? [[r * SQ3 * (centre[0] + centre[1] / 2), r * 1.5 * centre[1]]] : []);
+    var xs = all.map(function (p) { return p[0]; }), ys = all.map(function (p) { return p[1]; });
+    var x0 = Math.min.apply(null, xs) - r, y0 = Math.min.apply(null, ys) - r, w = Math.max.apply(null, xs) - x0 + r, h = Math.max.apply(null, ys) - y0 + r;
+    var s = '<svg class="cluster" viewBox="' + [x0, y0, w, h].map(function (v) { return v.toFixed(1); }).join(' ') + '" width="' + Math.round(w * 1.5) + '" height="' + Math.round(h * 1.5) + '" aria-hidden="true">';
+    if (centre) s += '<polygon points="' + poly(HEX_ANG, r - 0.6).split(' ').map(function (p) { var q = p.split(','); return (+q[0] + all[all.length - 1][0]).toFixed(1) + ',' + (+q[1] + all[all.length - 1][1]).toFixed(1); }).join(' ') + '" fill="none" stroke="#a9976f" stroke-width=".9" stroke-dasharray="1.6 1.4"/>';
+    pts.forEach(function (p) {
+      s += '<polygon points="' + poly(HEX_ANG, r - 0.6).split(' ').map(function (q) { var a = q.split(','); return (+a[0] + p[0]).toFixed(1) + ',' + (+a[1] + p[1]).toFixed(1); }).join(' ') + '" fill="#f2c443" stroke="#8a6a1c" stroke-width=".9"/>';
+    });
+    return s + '</svg>';
+  }
+  var BEE_SHAPES = [null, [[0, 0]], [[0, 0], [1, 0]], [[0, 0], [1, 0], [0, 1]], [[0, 0], [1, 0], [0, 1], [1, 1]]];
+  var CAPPED = { 'bee.C': 1, 'frog.A': 1, 'frog.B': 1, 'robin.A': 1, 'robin.B': 1 };
+  function chip(label, pts, cls) { return '<span class="chip' + (cls ? ' ' + cls : '') + '"><i>' + label + '</i><b>' + pts + '</b></span>'; }
+  function variantTable(c, v) {
+    var V = HL.VARIANTS[c][v], by = t('v_' + c + '_' + v + '_by'), chips = '', n;
+    var note = c === 'butterfly' ? ' · ' + t(v === 'D' ? 'perPair' : 'perBtf') : '';
+    if ((c === 'frog' && v === 'D') || (c === 'robin' && v === 'C')) return '<p class="tbl-note">' + by + '</p>';
+    if (c === 'hedgehog' && v === 'B') chips = chip(clusterSVG([[0, 0], [1, 0], [2, 0]]), V.each);
+    else if (c === 'bee' && v === 'B') for (n = 1; n <= 4; n++) chips += chip(clusterSVG(BEE_SHAPES[n]), V.table[n], 'shape');
+    else if (c === 'bee' && v === 'D') {
+      var ring = HL.DIRS.map(function (d) { return [d[0], d[1]]; });
+      for (n = 1; n <= 6; n++) chips += chip(clusterSVG(ring.slice(0, n), [0, 0]), V.table[n], 'shape');
+    } else {
+      var T = V.table, from = 1;
+      while (from < T.length - 1 && !T[from]) from++;
+      for (n = from; n < T.length; n++) chips += chip(n + (CAPPED[c + '.' + v] && n === T.length - 1 ? '+' : ''), T[n]);
+      if (c === 'hedgehog' && v === 'A') chips += chip('5+', '+' + V.extra + ' ' + t('each'), 'wide');
+      if (c === 'hedgehog' && v === 'C') chips += chip('1+2+3', '+' + V.setBonus, 'wide');
     }
-    if (c === 'hedgehog') chips += '<span class="chip wide"><i>5+</i><b>+8 ' + t('each') + '</b></span>';
-    return '<div class="ptable"><div class="pt-lbl"><span>' + t('tableBy_' + c) + '</span><span>' + t('points') + '</span></div><div class="chips">' + chips + '</div></div>';
+    return '<div class="ptable"><div class="pt-lbl"><span>' + by + note + '</span><span>' + t('points') + '</span></div><div class="chips">' + chips + '</div></div>';
+  }
+  // Start-of-game overlay: this game's five creature rules.
+  function fillStart() {
+    var fresh = g.turn === 1 && g.phase === 'choose' && !ui.startSeen;
+    var h = '<div class="start-head"><img class="start-art" src="' + ART + 'title.webp" width="720" height="252" alt=""><h2>' + t('gameRules') + '</h2><p>' + t('startIntro') + '</p></div><div class="start-cards">';
+    HL.CREATURES.forEach(function (c) {
+      var v = g.variants[c];
+      h += '<div class="scard" style="--c:' + CCOLOR[c] + '"><div class="scard-head"><span class="big">' + iconHTML(c, 46) + '</span><div><b>' + vname(c, v) + '</b> ' + vbadge(c, v) +
+        '<br><small>' + t('creature_' + c) + '</small></div></div><p>' + t('v_' + c + '_' + v + '_rule') + '</p>' + variantTable(c, v) + '</div>';
+    });
+    h += '</div><div class="btns center"><button class="btn primary big-btn" id="btnStart">' + t(fresh ? 'startGame' : 'continueBtn') + '</button></div>';
+    $('#startBody').innerHTML = h;
+    $('#btnStart').onclick = function () { ui.startSeen = true; $('#startDlg').close(); };
+  }
+  function showStart() {
+    fillStart(); openDlg($('#startDlg'));
+    var b = $('#btnStart'); if (b) b.focus({ preventScroll: true });
+    $('#startDlg').scrollTop = 0;
   }
   function fillRules() {
-    var h = '<h2>' + t('rulesTitle') + '</h2>' + t('rulesHtml') + '<h3>' + t('creatureRulesTitle') + '</h3><div class="cards">';
+    var h = '<h2>' + t('rulesTitle') + '</h2>' + t('rulesHtml') + '<h3>' + t('creatureRulesTitle') + '</h3><p class="small">' + t('allVariants') + '</p><div class="cards">';
     HL.CREATURES.forEach(function (c) {
-      h += '<div class="rcard" style="--c:' + CCOLOR[c] + '"><div class="rhead"><span class="big">' + iconHTML(c, 44) + '</span><div><b>' + t('ruleName_' + c) + '</b><br><small>' + t('creature_' + c) + ' · ' +
-        HL.TERRAINS.filter(function (x) { return HL.AFFINITY[x].indexOf(c) >= 0; }).map(function (x) { return t('terrain_' + x); }).join(', ') + '</small></div></div><p>' + t('rule_' + c) + '</p>' + tableHtml(c) + '</div>';
+      var active = g.variants[c];
+      h += '<div class="rcard" style="--c:' + CCOLOR[c] + '"><div class="rhead"><span class="big">' + iconHTML(c, 44) + '</span><div><b>' + t('creature_' + c) + '</b><br><small>' +
+        HL.TERRAINS.filter(function (x) { return HL.AFFINITY[x].indexOf(c) >= 0; }).map(function (x) { return t('terrain_' + x); }).join(', ') + '</small></div></div>';
+      HL.LETTERS.forEach(function (v) {
+        h += '<div class="variant' + (v === active ? ' active' : '') + '"><div class="vhead">' + vbadge(c, v) + ' <b>' + vname(c, v) + '</b>' + (v === active ? ' <span class="thisgame">' + t('thisGame') + '</span>' : '') + '</div>' +
+          '<p>' + t('v_' + c + '_' + v + '_rule') + '</p>' + variantTable(c, v) + '</div>';
+      });
+      h += '</div>';
     });
     h += '</div><h3>' + t('titlesHdr') + '</h3><ul class="titles">';
     HL.RATINGS.forEach(function (th, i) {
@@ -469,11 +532,13 @@
   function startGame() {
     g = HL.newGame();
     resetMode();
-    ui.ghost = null; ui.finalShown = false; ui.evIdx = 0;
+    ui.ghost = null; ui.tokPreview = null; ui.finalShown = false; ui.evIdx = 0; ui.startSeen = false;
     render();
     fitView();
     flushEvents();
+    showStart();
   }
+  function openDrawer() { renderScore(); renderHud(); openDlg($('#drawer')); }
   function init() {
     $('#defs').innerHTML = defsSVG();
     applyStaticText();
@@ -482,14 +547,17 @@
     $('#actions').addEventListener('click', onActionClick);
     $('#sheetActions').addEventListener('click', onActionClick);
     $('#nurseryToggle').onclick = function () {
-      if (!isPhone() || g.phase !== 'choose') return;
+      if (!isPhone() || g.phase !== 'choose') return; // only the phone sheet collapses
       ui.sheetCollapsed = !ui.sheetCollapsed; renderMarket(); applyLayout();
     };
-    $('#btnRules').onclick = function () { fillRules(); openDlg($('#rulesDlg')); };
+    $('#btnMenu').onclick = openDrawer;
+    $('#btnCloseMenu').onclick = function () { $('#drawer').close(); };
+    $('#btnGameRules').onclick = function () { $('#drawer').close(); showStart(); };
+    $('#btnRules').onclick = function () { $('#drawer').close(); fillRules(); openDlg($('#rulesDlg')); };
     $('#btnCloseRules').onclick = function () { $('#rulesDlg').close(); };
     $('#btnNew').onclick = function () {
       var started = g && (g.turn > 1 || g.phase !== 'choose') && g.phase !== 'end';
-      if (!started || window.confirm(t('confirmNew'))) startGame();
+      if (!started || window.confirm(t('confirmNew'))) { $('#drawer').close(); startGame(); }
     };
     $('#btnLang').onclick = function () {
       lang = lang === 'da' ? 'en' : 'da';
@@ -497,7 +565,7 @@
     };
     $('#zIn').onclick = function () { var r = $('#board').getBoundingClientRect(); zoomAt(r.width / 2, r.height / 2, ui.view.s * 1.25); };
     $('#zOut').onclick = function () { var r = $('#board').getBoundingClientRect(); zoomAt(r.width / 2, r.height / 2, ui.view.s / 1.25); };
-    $('#zFit').onclick = fitView;
+    $('#zFit').onclick = function () { fitView(true); };
     $('#zPlace').onclick = confirmPlace;
     document.querySelectorAll('dialog').forEach(function (d) {
       d.addEventListener('click', function (e) { if (e.target === d) d.close(); });

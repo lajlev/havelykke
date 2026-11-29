@@ -138,6 +138,7 @@
     buildStarter(rand).forEach(function (s) { g.board[s.pos] = { tile: s.tile, rot: s.rot, token: null }; });
     for (var i = 0; i < 4; i++) { g.market.tiles.push(drawTile(g)); g.market.tokens.push(drawToken(g)); }
     autoOverpopulation(g);
+    g.variants = drawVariants(rand); // drawn last so the deck order for a seed is unchanged
     return g;
   }
 
@@ -292,11 +293,49 @@
   }
 
   // ---------- Scoring ----------
+  // Each creature has four scoring variants (A–D); one per creature is drawn each game.
+  // Tables are indexed by count/size; values beyond a table use its last entry unless noted.
+  var VARIANTS = {
+    hedgehog: {
+      A: { table: [0, 5, 11, 18, 26], extra: 8 },   // by number of groups of exactly 2 (+8 per pair beyond 4)
+      B: { each: 10, size: 3 },                     // 10 per group of exactly 3
+      C: { table: [0, 2, 5, 8], setBonus: 3 },      // each group of size 1–3; +3 with one of each size
+      D: { table: [0, 0, 5, 9, 14] }                // each group of size 2–4
+    },
+    bee: {
+      A: { table: [0, 2, 5, 9, 14] },               // straight lines, by length (max 4)
+      B: { table: [0, 1, 4, 8, 13] },               // shapes: single, pair, triangle, diamond
+      C: { table: [0, 2, 4, 7, 10, 14, 18, 23, 28] }, // any connected group, by size (8+ = 28)
+      D: { table: [0, 2, 5, 8, 12, 16, 21] }        // flower rings: 1–6 bees around one shared space
+    },
+    frog: {
+      A: { table: [0, 2, 5, 8, 12, 16, 21, 26] },   // runs by size (7+ = 26)
+      B: { table: [0, 2, 4, 8, 11, 15] },           // runs by size (5+ = 15)
+      C: { table: [0, 0, 0, 10, 12, 15], strict: true }, // only runs of 3–5 score
+      D: { perFrog: 1, perNeighbour: 1 }            // 1 per frog + 1 per creature token next to the run
+    },
+    robin: {
+      A: { table: [0, 2, 5, 8, 11, 14, 18, 22, 26] }, // by number of robins with no robin neighbour
+      B: { table: [0, 3, 6, 10, 14, 18, 23, 28] },  // ...that also see another robin
+      C: { each: 3 },                               // 3 per pair of robins that see each other
+      D: { table: [0, 3, 6, 9, 12] }                // pairs that see each other, by creature types between
+    },
+    butterfly: {
+      A: { table: [0, 1, 2, 3, 4, 5] },             // per butterfly: different neighbouring types (incl. butterflies)
+      B: { table: [0, 3, 5, 7] },                   // per butterfly: neighbouring types seen 2+ times (not butterflies)
+      C: { table: [0, 1, 2, 3, 4, 5, 6] },          // per butterfly: size of the biggest same-type crowd next to it
+      D: { table: [0, 5, 7, 9, 11] }                // per butterfly pair: types seen 2+ times around the pair
+    }
+  };
+  var LETTERS = ['A', 'B', 'C', 'D'];
+  function defaultVariants() { var v = {}; CREATURES.forEach(function (c) { v[c] = 'A'; }); return v; }
+
   function tokenKeys(board, creature) {
     return Object.keys(board).filter(function (k) { return board[k].token === creature; });
   }
+  function toSet(keys) { var s = {}; keys.forEach(function (k) { s[k] = true; }); return s; }
   function components(keys) {
-    var set = {}; keys.forEach(function (k) { set[k] = true; });
+    var set = toSet(keys);
     var seen = {}, comps = [];
     keys.forEach(function (k) {
       if (seen[k]) return;
@@ -310,40 +349,112 @@
     return comps;
   }
   function tableValue(tbl, n) { return n < tbl.length ? tbl[n] : tbl[tbl.length - 1]; }
-
-  // Hedgehogs: groups of exactly 2. Points by number of pairs.
-  function scoreHedgehog(board) {
-    var pairs = components(tokenKeys(board, 'hedgehog')).filter(function (c) { return c.length === 2; }).length;
-    var t = TABLES.hedgehog;
-    var pts = pairs < t.length ? t[pairs] : t[t.length - 1] + (pairs - (t.length - 1)) * 8;
-    return { points: pts, count: pairs };
+  function adjacentPairs(cells) {
+    var set = toSet(cells), n = 0;
+    cells.forEach(function (k) { neighborKeys(k).forEach(function (m) { if (set[m]) n++; }); });
+    return n / 2;
   }
 
-  // Bees: split bees into straight lines (max 4 long, any direction) for the best total.
-  function scoreBee(board) {
-    var comps = components(tokenKeys(board, 'bee'));
-    var total = 0, lines = [];
-    comps.forEach(function (comp) {
-      var best = bestLines(comp);
-      total += best.points;
-      lines = lines.concat(best.lines);
-    });
-    return { points: total, count: lines.length, lines: lines };
-  }
-  function bestLines(cells) {
+  // Best split of a connected group into scoring pieces (each cell used once). pieceScore returns
+  // points or null (not an allowed piece). Exhaustive with memo: fine for garden-sized groups.
+  function bestPartition(cells, maxSize, pieceScore) {
     var memo = {};
-    var maxLen = TABLES.bee.length - 1;
+    function subsetsWith(c, rem) {
+      var out = {}, res = [];
+      (function grow(S) {
+        var sk = S.slice().sort().join('|');
+        if (out[sk]) return;
+        out[sk] = true; res.push(S);
+        if (S.length >= maxSize) return;
+        var inS = toSet(S);
+        S.forEach(function (k) { neighborKeys(k).forEach(function (n) { if (rem[n] && !inS[n]) grow(S.concat([n])); }); });
+      })([c]);
+      return res;
+    }
+    function solve(list) {
+      if (!list.length) return { points: 0, pieces: [] };
+      var mk = list.join('|');
+      if (memo[mk]) return memo[mk];
+      var rem = toSet(list), best = null;
+      subsetsWith(list[0], rem).forEach(function (S) {
+        var p = pieceScore(S);
+        if (p == null) return;
+        var inS = toSet(S);
+        var sub = solve(list.filter(function (k) { return !inS[k]; }));
+        if (!best || p + sub.points > best.points) best = { points: p + sub.points, pieces: [S].concat(sub.pieces) };
+      });
+      // a cell that fits no piece is simply left out
+      if (!best) { var s2 = solve(list.slice(1)); best = { points: s2.points, pieces: s2.pieces }; }
+      memo[mk] = best;
+      return best;
+    }
+    return solve(cells.slice().sort());
+  }
+
+  // ---- Hedgehogs (groups are maximal, so separate groups never touch) ----
+  function scoreHedgehog(board, variant) {
+    var v = variant || 'A', V = VARIANTS.hedgehog[v];
+    var sizes = components(tokenKeys(board, 'hedgehog')).map(function (c) { return c.length; });
+    var pts = 0, count = 0;
+    if (v === 'A') {
+      count = sizes.filter(function (n) { return n === 2; }).length;
+      pts = count < V.table.length ? V.table[count] : V.table[V.table.length - 1] + (count - (V.table.length - 1)) * V.extra;
+    } else if (v === 'B') {
+      count = sizes.filter(function (n) { return n === V.size; }).length;
+      pts = count * V.each;
+    } else if (v === 'C') {
+      var have = {};
+      sizes.forEach(function (n) { if (n >= 1 && n <= 3) { pts += V.table[n]; count++; have[n] = true; } });
+      if (have[1] && have[2] && have[3]) pts += V.setBonus;
+    } else {
+      sizes.forEach(function (n) { if (n >= 2 && n <= 4) { pts += V.table[n]; count++; } });
+    }
+    return { points: pts, count: count };
+  }
+
+  // ---- Bees (groups may touch; each bee counts in one piece; best split wins) ----
+  function scoreBee(board, variant) {
+    var v = variant || 'A', T = VARIANTS.bee[v].table;
+    var comps = components(tokenKeys(board, 'bee'));
+    var total = 0, pieces = [];
+    comps.forEach(function (comp) {
+      var best;
+      if (v === 'A') best = bestLines(comp, T);
+      else if (v === 'C') best = { points: tableValue(T, comp.length), lines: [comp] };
+      else if (v === 'B') best = bestPartition(comp, 4, function (S) { return isBeeShape(S) ? T[S.length] : null; });
+      else best = bestPartition(comp, 6, function (S) { return ringCentres(S).length ? T[S.length] : null; });
+      total += best.points;
+      pieces = pieces.concat(best.lines || best.pieces);
+    });
+    return { points: total, count: pieces.length, lines: pieces };
+  }
+  // single, pair, triangle (3 all touching) or diamond (two triangles sharing a side)
+  function isBeeShape(S) {
+    var n = S.length, adj = adjacentPairs(S);
+    return n === 1 || (n === 2 && adj === 1) || (n === 3 && adj === 3) || (n === 4 && adj === 5);
+  }
+  // spaces (not in S) that every cell of S touches: the middle of a flower ring
+  function ringCentres(S) {
+    var inS = toSet(S), cand = null;
+    S.forEach(function (k) {
+      var ns = neighborKeys(k).filter(function (n) { return !inS[n]; });
+      cand = cand === null ? ns : cand.filter(function (n) { return ns.indexOf(n) >= 0; });
+    });
+    return cand || [];
+  }
+  function bestLines(cells, table) {
+    var memo = {};
+    var maxLen = table.length - 1;
     function solve(rem) {
       if (!rem.length) return { points: 0, lines: [] };
       var mk = rem.join('|');
       if (memo[mk]) return memo[mk];
-      var set = {}; rem.forEach(function (k) { set[k] = true; });
+      var set = toSet(rem);
       var c = rem[0];
       var p = parseKey(c);
       var best = null, tried = {};
       for (var d = 0; d < 3; d++) {
         var D = DIRS[d];
-        // maximal run through c along axis d
         var back = 0; while (set[key(p[0] - D[0] * (back + 1), p[1] - D[1] * (back + 1))]) back++;
         var fwd = 0; while (set[key(p[0] + D[0] * (fwd + 1), p[1] + D[1] * (fwd + 1))]) fwd++;
         for (var s = -back; s <= 0; s++) {
@@ -357,7 +468,7 @@
             tried[sig] = true;
             var rest = rem.filter(function (k) { return seg.indexOf(k) < 0; });
             var sub = solve(rest);
-            var pts = TABLES.bee[len] + sub.points;
+            var pts = table[len] + sub.points;
             if (!best || pts > best.points) best = { points: pts, lines: [seg].concat(sub.lines) };
           }
         }
@@ -368,36 +479,127 @@
     return solve(cells.slice().sort());
   }
 
-  // Frogs: chains where every frog touches at most 2 other frogs. Points by chain length.
-  function scoreFrog(board) {
-    var keys = tokenKeys(board, 'frog');
-    var set = {}; keys.forEach(function (k) { set[k] = true; });
-    var pts = 0, chains = 0;
-    components(keys).forEach(function (comp) {
-      var ok = comp.every(function (k) {
-        return neighborKeys(k).filter(function (n) { return set[n]; }).length <= 2;
-      });
-      if (ok) { chains++; pts += tableValue(TABLES.frog, comp.length); }
+  // ---- Frogs: runs where each frog touches at most 2 others (a triangle of 3 is fine) ----
+  function frogRuns(board) {
+    var keys = tokenKeys(board, 'frog'), set = toSet(keys);
+    return components(keys).filter(function (comp) {
+      return comp.every(function (k) { return neighborKeys(k).filter(function (n) { return set[n]; }).length <= 2; });
     });
-    return { points: pts, count: chains };
+  }
+  function scoreFrog(board, variant) {
+    var v = variant || 'A', V = VARIANTS.frog[v];
+    var pts = 0, count = 0;
+    frogRuns(board).forEach(function (run) {
+      var p;
+      if (v === 'D') {
+        var inRun = toSet(run), near = {};
+        run.forEach(function (k) { neighborKeys(k).forEach(function (n) { if (!inRun[n] && board[n] && board[n].token) near[n] = true; }); });
+        p = run.length * V.perFrog + Object.keys(near).length * V.perNeighbour;
+      } else if (V.strict) p = run.length < V.table.length ? V.table[run.length] : 0;
+      else p = tableValue(V.table, run.length);
+      if (p > 0) count++;
+      pts += p;
+    });
+    return { points: pts, count: count };
   }
 
-  // Robins: each robin with no robin neighbour counts. Points by number of lone robins.
-  function scoreRobin(board) {
-    var keys = tokenKeys(board, 'robin');
-    var set = {}; keys.forEach(function (k) { set[k] = true; });
-    var lone = keys.filter(function (k) { return !neighborKeys(k).some(function (n) { return set[n]; }); }).length;
-    return { points: tableValue(TABLES.robin, lone), count: lone };
+  // ---- Robins: line of sight runs straight from a robin across hexes (gaps allowed) and stops at
+  // the first robin it meets, so a robin in between blocks the view. ----
+  function sightPairs(board) {
+    var keys = tokenKeys(board, 'robin'), set = toSet(keys), pairs = [], seen = {};
+    var all = Object.keys(board).map(parseKey), lim = 0;
+    all.forEach(function (p) { lim = Math.max(lim, Math.abs(p[0]), Math.abs(p[1]), Math.abs(p[0] + p[1])); });
+    keys.forEach(function (k) {
+      var p = parseKey(k);
+      DIRS.forEach(function (D) {
+        var between = [];
+        for (var i = 1; i <= 2 * lim + 1; i++) {
+          var n = key(p[0] + D[0] * i, p[1] + D[1] * i);
+          if (set[n]) {
+            var id = [k, n].sort().join('>');
+            if (!seen[id]) { seen[id] = true; pairs.push({ a: k, b: n, between: between }); }
+            return;
+          }
+          between.push(n);
+        }
+      });
+    });
+    return pairs;
+  }
+  function scoreRobin(board, variant) {
+    var v = variant || 'A', V = VARIANTS.robin[v];
+    var keys = tokenKeys(board, 'robin'), set = toSet(keys);
+    var lone = keys.filter(function (k) { return !neighborKeys(k).some(function (n) { return set[n]; }); });
+    if (v === 'A') return { points: tableValue(V.table, lone.length), count: lone.length };
+    var pairs = sightPairs(board);
+    if (v === 'B') {
+      var sees = {};
+      pairs.forEach(function (pr) { sees[pr.a] = sees[pr.b] = true; });
+      var n = lone.filter(function (k) { return sees[k]; }).length;
+      return { points: tableValue(V.table, n), count: n };
+    }
+    if (v === 'C') return { points: pairs.length * V.each, count: pairs.length };
+    // D: each robin in at most one pair; maximise the total
+    var vals = pairs.map(function (pr) {
+      var types = {};
+      pr.between.forEach(function (k) { var t = board[k] && board[k].token; if (t && t !== 'robin') types[t] = true; });
+      return tableValue(V.table, Object.keys(types).length);
+    });
+    var best = { points: 0, count: 0 };
+    (function pick(i, used, pts, cnt) {
+      if (pts > best.points) best = { points: pts, count: cnt };
+      for (var j = i; j < pairs.length; j++) {
+        var pr = pairs[j];
+        if (used[pr.a] || used[pr.b] || !vals[j]) continue;
+        used[pr.a] = used[pr.b] = true;
+        pick(j + 1, used, pts + vals[j], cnt + 1);
+        used[pr.a] = used[pr.b] = false;
+      }
+    })(0, {}, 0, 0);
+    return best;
   }
 
-  // Butterflies: 1 point per different creature type next to each butterfly (butterflies count too).
-  function scoreButterfly(board) {
+  // ---- Butterflies ----
+  function neighbourCounts(board, cells, exclude) {
+    var ex = toSet(cells), cnt = {};
+    var around = {};
+    cells.forEach(function (k) { neighborKeys(k).forEach(function (n) { if (!ex[n]) around[n] = true; }); });
+    Object.keys(around).forEach(function (n) {
+      var t = board[n] && board[n].token;
+      if (t && t !== exclude) cnt[t] = (cnt[t] || 0) + 1;
+    });
+    return cnt;
+  }
+  function scoreButterfly(board, variant) {
+    var v = variant || 'A', T = VARIANTS.butterfly[v].table;
     var keys = tokenKeys(board, 'butterfly');
     var pts = 0;
+    if (v === 'D') {
+      var set = toSet(keys), pairs = [];
+      keys.forEach(function (k) { neighborKeys(k).forEach(function (n) { if (set[n] && k < n) pairs.push([k, n]); }); });
+      var vals = pairs.map(function (pr) {
+        var c = neighbourCounts(board, pr, 'butterfly');
+        return tableValue(T, Object.keys(c).filter(function (t) { return c[t] >= 2; }).length);
+      });
+      var best = { points: 0, count: 0 };
+      (function pick(i, used, p, n) {
+        if (p > best.points || (p === best.points && n > best.count)) best = { points: p, count: n };
+        for (var j = i; j < pairs.length; j++) {
+          var a = pairs[j][0], b = pairs[j][1];
+          if (used[a] || used[b]) continue;
+          used[a] = used[b] = true;
+          pick(j + 1, used, p + vals[j], n + 1);
+          used[a] = used[b] = false;
+        }
+      })(0, {}, 0, 0);
+      return best;
+    }
     keys.forEach(function (k) {
-      var types = {};
-      neighborKeys(k).forEach(function (n) { if (board[n] && board[n].token) types[board[n].token] = true; });
-      pts += Object.keys(types).length;
+      var c = neighbourCounts(board, [k], v === 'A' ? null : 'butterfly');
+      var types = Object.keys(c);
+      if (v === 'A') pts += tableValue(T, types.length);
+      else if (v === 'B') pts += tableValue(T, types.filter(function (t) { return c[t] >= 2; }).length);
+      else pts += tableValue(T, types.reduce(function (m, t) { return Math.max(m, c[t]); }, 0));
     });
     return { points: pts, count: keys.length };
   }
@@ -428,10 +630,11 @@
 
   var CREATURE_SCORERS = { bee: scoreBee, hedgehog: scoreHedgehog, frog: scoreFrog, butterfly: scoreButterfly, robin: scoreRobin };
 
-  function scoreBoard(board, nature) {
-    var res = { creatures: {}, terrains: {}, nature: nature || 0, creatureTotal: 0, terrainTotal: 0, total: 0 };
+  function scoreBoard(board, nature, variants) {
+    variants = variants || defaultVariants();
+    var res = { creatures: {}, terrains: {}, nature: nature || 0, creatureTotal: 0, terrainTotal: 0, total: 0, variants: variants };
     CREATURES.forEach(function (c) {
-      var s = CREATURE_SCORERS[c](board);
+      var s = CREATURE_SCORERS[c](board, variants[c] || 'A');
       res.creatures[c] = s;
       res.creatureTotal += s.points;
     });
@@ -444,7 +647,13 @@
     res.total = res.creatureTotal + res.terrainTotal + res.nature;
     return res;
   }
-  function score(g) { return scoreBoard(g.board, g.nature); }
+  function score(g) { return scoreBoard(g.board, g.nature, g.variants); }
+  // One scoring variant per creature, drawn at random.
+  function drawVariants(rand) {
+    var v = {};
+    CREATURES.forEach(function (c) { v[c] = LETTERS[Math.floor(rand() * LETTERS.length)]; });
+    return v;
+  }
   function ratingIndex(total) {
     var idx = 0;
     RATINGS.forEach(function (th, i) { if (total >= th) idx = i; });
@@ -462,6 +671,8 @@
     canHoldToken: canHoldToken, validTokenTargets: validTokenTargets, placeToken: placeToken, discardToken: discardToken,
     soloRefill: soloRefill, components: components,
     scoreHedgehog: scoreHedgehog, scoreBee: scoreBee, scoreFrog: scoreFrog, scoreRobin: scoreRobin, scoreButterfly: scoreButterfly,
+    VARIANTS: VARIANTS, LETTERS: LETTERS, drawVariants: drawVariants, defaultVariants: defaultVariants,
+    bestPartition: bestPartition, isBeeShape: isBeeShape, ringCentres: ringCentres, frogRuns: frogRuns, sightPairs: sightPairs,
     largestTerrainGroup: largestTerrainGroup, scoreBoard: scoreBoard, score: score, ratingIndex: ratingIndex
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = HL;
