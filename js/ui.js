@@ -24,7 +24,12 @@
   }
   function loadSkin() {
     try { var v = localStorage.getItem(SKIN_KEY); if (v && THEMES[v]) return v; } catch (e) { /* storage blocked */ }
-    return 'garden';
+    return seasonalSkin(new Date());
+  }
+  // Default theme when the player hasn't picked one: Christmas from 15 Nov to 31 Dec.
+  function seasonalSkin(d) {
+    var m = d.getMonth(), day = d.getDate();
+    return (m === 11 || (m === 10 && day >= 15)) && THEMES.xmas ? 'xmas' : 'garden';
   }
   function saveSkin() { try { localStorage.setItem(SKIN_KEY, skin); } catch (e) { /* storage blocked */ } touchSettings(); }
   function skinToggle() {
