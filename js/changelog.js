@@ -4,6 +4,32 @@
 
   var CHANGELOG = [
     {
+      version: '1.8.0', date: '2026-11-30',
+      items: {
+        da: [
+          'Åbn 24 julelåger med nye udfordringer og fem særlige pointkort. Dagens låge vises på startskærmen fra 1. til 24. december.',
+          'Gennemfør udfordringer for at samle præmier. Alle åbne julelåger kan spilles året rundt.'
+        ],
+        en: [
+          'Open 24 Christmas doors with new challenges and five special scoring cards. Today’s door appears on the start screen from 1 to 24 December.',
+          'Complete challenges to collect achievements. Open Christmas doors can be played year-round.'
+        ]
+      }
+    },
+    {
+      version: '1.7.1', date: '2026-11-30',
+      items: {
+        da: [
+          'Startskærmen tilbyder nu at logge ind med Google, før du starter, så din score kommer på highscorelisten.',
+          'Vil du hellere spille med det samme, kan du stadig vælge at spille uden login.'
+        ],
+        en: [
+          'The start screen now offers to sign in with Google before you start, so your score gets on the highscores.',
+          'Prefer to jump straight in? You can still choose to play without signing in.'
+        ]
+      }
+    },
+    {
       version: '1.7.0', date: '2026-11-30',
       items: {
         da: [
@@ -135,7 +161,7 @@
       }
     }
   ];
-  var api = { VERSION: '1.7.0', CHANGELOG: CHANGELOG };
+  var api = { VERSION: CHANGELOG[0].version, CHANGELOG: CHANGELOG };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.HLChangelog = api;
 })(this);

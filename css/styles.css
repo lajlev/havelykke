@@ -527,3 +527,49 @@ table.score .tot td { border-top: 2px solid var(--green); font-size: 17px; font-
 .hs-list li.me { background: #fff3d6; border-radius: 10px; font-weight: 800; }
 .hs-rank { font-family: var(--font-display); font-weight: 800; color: var(--terracotta); text-align: center; }
 .hs-score { font-variant-numeric: tabular-nums; }
+
+/* ---------- start overlay: sign in before starting (only when login is available) ---------- */
+.signin-cta { max-width: 460px; margin: 14px auto 0; text-align: center; }
+.benefit-lead { margin: 0 0 6px; font-weight: 800; color: var(--green); }
+.benefits { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 0; margin: 0 0 10px; }
+.benefits li { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; background: var(--paper); border: 1px solid var(--line); font-size: 13px; font-weight: 700; color: var(--ink); }
+.benefits svg { color: var(--terracotta); flex: none; }
+.btn.gstart { display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
+.btn.gstart .gmark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+.btn.gstart.big-btn { padding-left: 12px; min-height: 52px; }
+.btn.gstart.ghost-btn { min-height: 44px; padding: 6px 14px 6px 8px; }
+.play-anyway { display: inline-block; margin: 10px auto 0; font-size: 14.5px; min-height: 32px; }
+.muted-note { margin: 2px 0 0; font-size: 12.5px; color: var(--ink-soft); }
+.signin-soft { max-width: 460px; margin: 10px auto 0; text-align: center; }
+.signin-msg { max-width: 460px; margin: 8px auto; padding: 8px 10px; border-radius: 10px; background: #fff3e0; border: 1px solid #ecd49a; font-size: 13px; font-weight: 700; color: #7a4a14; text-align: center; }
+.signed-as { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 8px 0 0; font-size: 13px; color: var(--ink-soft); font-weight: 700; }
+.avatar.sm { width: 24px; height: 24px; font-size: 12px; }
+
+.calendar-spotlight, .calendar-award {
+  margin: 1rem auto;
+  padding: 1rem;
+  border: 1px solid currentColor;
+  border-radius: 0.75rem;
+  text-align: center;
+}
+.calendar-spotlight h2 { margin: 0; }
+.calendar-award { font-weight: 700; }
+@media (prefers-reduced-motion: no-preference) {
+  .calendar-award { animation: achievement-appear 240ms ease-out; }
+}
+@keyframes achievement-appear {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+.achievement-collection {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+.achievement-collection li {
+  padding: 0.35rem 0.65rem;
+  border: 1px solid currentColor;
+  border-radius: 0.75rem;
+}

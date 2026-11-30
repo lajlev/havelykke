@@ -630,5 +630,40 @@ test('no original-game names in the text', function () {
   });
 });
 
+test('calendar doors unlock on local dates and stay open in later years', function () {
+  assert.strictEqual(HL.CALENDAR.length, 24);
+  assert.strictEqual(HL.calendarToday(new Date(2026, 10, 30)), null);
+  assert.strictEqual(HL.calendarToday(new Date(2026, 11, 7)).day, 7);
+  assert.strictEqual(HL.calendarToday(new Date(2026, 11, 24)).day, 24);
+  assert.strictEqual(HL.calendarToday(new Date(2026, 11, 27)), null);
+  assert.strictEqual(HL.calendarToday(new Date(2027, 11, 1)).day, 1);
+  HL.CALENDAR.forEach(function (door, i) {
+    assert.strictEqual(door.day, i + 1);
+    assert(!HL.calendarUnlocked(door.day, new Date(2026, 11, i, 23, 59)));
+    assert(HL.calendarUnlocked(door.day, new Date(2026, 11, i + 1)));
+    assert(HL.calendarUnlocked(door.day, new Date(2027, 0, 1)));
+    var g = HL.newGame(1, { scenario: door.id });
+    assert.deepStrictEqual(g.variants, door.variants);
+    assert.strictEqual(HL.scenarioResult(g).goals.length, 2);
+  });
+  assert.strictEqual(new Set(HL.CALENDAR.map(function (door) { return JSON.stringify(door.goals); })).size, 24);
+});
+
+test('all five calendar cards score qualifying tokens through preview and final scorers', function () {
+  var b = board([
+    [0, 0, ['veg'], 'butterfly'], [1, 0, ['veg'], 'hedgehog'],
+    [1, -1, ['veg'], 'hedgehog'], [-1, 0, ['pond'], 'frog'],
+    [0, 1, ['veg'], 'bee'], [-1, 2, ['veg'], 'robin'],
+    [9, 9, ['veg'], 'frog'], [8, 8, ['veg'], 'bee']
+  ]);
+  var expected = { hedgehog: 8, bee: 4, frog: 4, robin: 4, butterfly: 5 };
+  var scored = HL.scoreBoard(b, 0, HL.CALENDAR[0].variants);
+  Object.keys(expected).forEach(function (c) {
+    var scorer = HL['score' + c.charAt(0).toUpperCase() + c.slice(1)];
+    assert.strictEqual(scorer(b, 'E').points, expected[c], c);
+    assert.strictEqual(scored.creatures[c].points, expected[c], c);
+  });
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

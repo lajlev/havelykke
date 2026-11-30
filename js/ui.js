@@ -419,7 +419,17 @@
     return { passed: {}, best: {} };
   }
   function saveProg() { try { localStorage.setItem(PROG_KEY, JSON.stringify(prog)); } catch (e) { /* storage blocked */ } cloudSave(); }
-  function unlocked(id) { return id === 1 || !!prog.passed[id - 1]; }
+  function unlocked(id) {
+    var scn = HL.scenarioById(id);
+    return !!scn && (scn.day ? HL.calendarUnlocked(scn.day, new Date()) : id === 1 || !!prog.passed[id - 1]);
+  }
+  function challengeLabel(scn) {
+    return t(scn.day ? 'calendarDoor' : 'challengeN', { n: scn.day || scn.id });
+  }
+  function achievement(scn) {
+    var icons = scn.day || skin === 'xmas' ? ['🔔', '🎁', '⭐', '❄️', '🕯️', '🎄'] : ['🌱', '🌷', '🌻', '🌿', '🌼'];
+    return icons[((scn.day || scn.id) - 1) % icons.length] + ' ' + (scn.day || scn.id);
+  }
   function recordResult() {
     if (!g.scenario) return null;
     var res = HL.scenarioResult(g), tot = HL.score(g).total, id = g.scenario;
@@ -483,11 +493,11 @@
     if (!scn) return;
     var pr = HL.goalProgress(g.board, g.nature, scn.id), ok = pr.filter(function (p) { return p.ok; }).length;
     hb.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M6 3v18" stroke="#2f4a32" stroke-width="2.4" stroke-linecap="round"/><path d="M7 4h11l-3 4 3 4H7z" fill="' + (ok === pr.length ? '#4f8a3a' : '#c8693f') + '"/></svg><b>' + ok + '/' + pr.length + '</b>' + (ok === pr.length ? ' ✓' : '');
-    hb.title = t('challengeN', { n: scn.id }) + ': ' + t('goalsBadge', { ok: ok, n: pr.length });
+    hb.title = challengeLabel(scn) + ': ' + t('goalsBadge', { ok: ok, n: pr.length });
     hb.setAttribute('aria-label', hb.title);
     hb.classList.toggle('done', ok === pr.length);
     $('#dGoals').innerHTML = hb.innerHTML; $('#dGoals').title = hb.title;
-    dg.innerHTML = '<h3>' + t('challengeN', { n: scn.id }) + '</h3>' + goalsHTML(scn, true);
+    dg.innerHTML = '<h3>' + challengeLabel(scn) + '</h3>' + goalsHTML(scn, true);
   }
   function onMarketClick(e) {
     var el = e.target.closest('[data-act]');
@@ -682,6 +692,7 @@
   function variantTable(c, v) {
     var V = HL.VARIANTS[c][v], by = t('v_' + c + '_' + v + '_by'), chips = '', n;
     var note = c === 'butterfly' ? ' · ' + t(v === 'D' ? 'perPair' : 'perBtf') : '';
+    if (v === 'E') return '<div class="chips">' + chip(t('calendarPerToken'), V.each) + '</div>';
     if ((c === 'frog' && v === 'D') || (c === 'robin' && v === 'C')) return '<p class="tbl-note">' + by + '</p>';
     if (c === 'hedgehog' && v === 'B') chips = chip(clusterSVG([[0, 0], [1, 0], [2, 0]]), V.each);
     else if (c === 'bee' && v === 'B') for (n = 1; n <= 4; n++) chips += chip(clusterSVG(BEE_SHAPES[n]), V.table[n], 'shape');
@@ -700,7 +711,7 @@
   function ruleCard(c) {
     var v = g.variants[c];
     return '<div class="scard" style="--c:' + CCOLOR[c] + '"><div class="scard-head"><span class="big">' + iconHTML(c, 46) + '</span><div><b>' + vname(c, v) + '</b> ' + vbadge(c, v) +
-      '<br><small>' + t('creature_' + c) + '</small></div></div><p>' + t('v_' + c + '_' + v + '_rule') + '</p>' + variantTable(c, v) + restrFor(c) + '</div>';
+      '<br><small>' + t('creature_' + c) + '</small></div></div><p>' + t('v_' + c + '_' + v + '_rule', { hedgehog: cn('hedgehog'), pond: bn('pond') }) + '</p>' + variantTable(c, v) + restrFor(c) + '</div>';
   }
   function restrFor(c) {
     var scn = g.scenario ? HL.scenarioById(g.scenario) : null;
@@ -762,34 +773,106 @@
   var LOCK_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2" fill="#a9976f"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="#a9976f" stroke-width="2.4"/></svg>';
   function challengeList() {
     var h = '<p class="ch-intro">' + t('pickChallenge') + '</p><div class="ch-list">';
-    HL.SCENARIOS.forEach(function (scn) {
+    var today = HL.calendarToday(new Date());
+    HL.SCENARIOS.concat(HL.CALENDAR).forEach(function (scn) {
+      if (scn.day === 1) h += '</div><h3>' + t('calendarTitle') + '</h3><p>' + t('calendarSchedule') + '</p><div class="ch-list">';
       var open = unlocked(scn.id), done = !!prog.passed[scn.id], cur = g.scenario === scn.id;
       h += '<button type="button" class="ch-row' + (done ? ' done' : '') + (cur ? ' current' : '') + '" data-scn="' + scn.id + '"' + (open ? '' : ' disabled aria-disabled="true"') +
-        ' aria-label="' + esc(t('challengeN', { n: scn.id }) + (open ? '' : ' (' + t('locked') + ')') + (done ? ' (' + t('passedLbl') + ')' : '')) + '">' +
-        '<span class="ch-num">' + scn.id + '</span>' +
+        ' aria-label="' + esc(challengeLabel(scn) + (open ? '' : ' (' + t('locked') + ')') + (done ? ' (' + t('passedLbl') + ')' : '')) + '">' +
+        '<span class="ch-num">' + (done ? achievement(scn) : scn.day || scn.id) + '</span>' +
         '<span class="ch-vars">' + HL.CREATURES.map(function (c) { return '<span class="ch-v">' + iconHTML(c, 20) + vbadge(c, scn.variants[c]) + '</span>'; }).join('') + '</span>' +
-        '<span class="ch-goals">' + scn.goals.map(goalHTML).join(' · ') + (scn.restrictions ? ' · ' + scn.restrictions.map(function (r) { return restrHTML(r); }).join(' · ') : '') + '</span>' +
+        '<span class="ch-goals">' + scn.goals.map(goalHTML).join(' · ') + (today === scn ? ' · ' + t('calendarToday') : '') + (scn.restrictions ? ' · ' + scn.restrictions.map(function (r) { return restrHTML(r); }).join(' · ') : '') + '</span>' +
         '<span class="ch-status">' + (!open ? LOCK_SVG : done ? '<b class="tick">✓</b>' : '') + (prog.best[scn.id] ? '<small>' + t('bestN', { n: prog.best[scn.id] }) + '</small>' : '') + '</span></button>';
     });
-    return h + '</div>';
+    var badges = HL.SCENARIOS.concat(HL.CALENDAR).filter(function (scn) { return prog.passed[scn.id]; });
+    return h + '</div><h3>' + t('achievementsTitle') + '</h3>' + (badges.length
+      ? '<ul class="achievement-collection">' + badges.map(function (scn) {
+        return '<li>' + achievement(scn) + ' · ' + challengeLabel(scn) + '</li>';
+      }).join('') + '</ul>'
+      : '<p>' + t('achievementsEmpty') + '</p>');
   }
   function fillStart() {
     var fresh = g.turn === 1 && g.phase === 'choose' && !ui.startSeen, list = ui.startView === 'list';
     var scn = g.scenario ? HL.scenarioById(g.scenario) : null;
     var h = '<div class="start-toggles">' + skinToggle() + modeToggle(list || scn ? 'challenge' : 'free') + '</div>' +
-      (cloud.cfg && !cloud.user && !cloud.failed ? '<p class="start-hint">' + esc(t('localOnly')) + ' · <button type="button" class="linkbtn" data-signin' + (cloud.ready ? '' : ' disabled') + '>' + esc(t('signIn')) + '</button></p>' : '') +
       '<div class="start-head"><img class="start-art" src="' + ART + 'title.webp" width="720" height="252" alt="">';
     if (list) {
       h += '<h2>' + t('modeChallenge') + '</h2></div>' + challengeList();
       $('#startBody').innerHTML = h;
       return;
     }
-    if (scn) h += '<h2>' + t('challengeN', { n: scn.id }) + '</h2></div><div class="start-goals"><h3>' + t('goalsHdr') + '</h3>' + goalsHTML(scn, !fresh) + '</div><h3 class="start-sub">' + t('gameRules') + '</h3><div class="start-cards">';
+    if (scn) h += '<h2>' + challengeLabel(scn) + '</h2></div><div class="start-goals"><h3>' + t('goalsHdr') + '</h3>' + goalsHTML(scn, !fresh) + '</div><h3 class="start-sub">' + t('gameRules') + '</h3><div class="start-cards">';
     else h += '<h2>' + t('gameRules') + '</h2><p>' + t('startIntro') + '</p></div><div class="start-cards">';
     HL.CREATURES.forEach(function (c) { h += ruleCard(c); });
-    h += '</div><div class="btns center"><button class="btn primary big-btn" id="btnStart">' + t(fresh ? 'startGame' : 'continueBtn') + '</button></div>';
+    var today = fresh && !scn && HL.calendarToday(new Date());
+    if (today) {
+      var spotlight = '<section class="calendar-spotlight"><h2>' + t('calendarToday') + '</h2><p>' +
+        t(prog.passed[today.id] ? 'calendarReplay' : 'calendarInvite') + '</p><button type="button" class="btn primary" data-scn="' +
+        today.id + '">' + challengeLabel(today) + '</button></section>';
+      h = h.replace('<div class="start-cards">', spotlight + '<div class="start-cards">');
+    }
+    h += '</div>' + startActions(fresh);
     $('#startBody').innerHTML = h;
-    $('#btnStart').onclick = function () { ui.startSeen = true; $('#startDlg').close(); };
+    $('#btnStart').onclick = function () {
+      if (this.classList.contains('play-anyway')) ssSet(SKIP_KEY, '1');
+      ui.startSeen = true; $('#startDlg').close();
+    };
+  }
+  // ---- start overlay actions: encourage signing in before a new game (only when login is available) ----
+  var SKIP_KEY = 'havelykke.playWithoutLogin';
+  function ssGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+  function ssSet(k, v) { try { if (v == null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) { /* storage blocked */ } }
+  var DEVICES_ICON = '<rect x="3" y="5" width="13" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><rect x="15" y="9" width="6" height="11" rx="1.5" fill="currentColor" opacity=".85"/><path d="M6 19h7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>';
+  function benefitIcon(n) { return '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">' + (n === 'devices' ? DEVICES_ICON : MENU_ICONS[n]) + '</svg>'; }
+  function startActions(fresh) {
+    var startBtn = '<button class="btn primary big-btn" id="btnStart">' + esc(t(fresh ? 'startGame' : 'continueBtn')) + '</button>';
+    // mid-game, without login support, or after sign-in failed to load: the plain button, no login UI
+    if (!fresh || !cloud.cfg || cloud.failed) return '<div class="btns center">' + startBtn + '</div>';
+    if (cloud.user) {
+      var u = cloud.user, first = (u.name || '').split(/\s+/)[0] || '?';
+      return '<div class="btns center">' + startBtn + '</div><p class="signed-as">' +
+        (u.photo ? '<img class="avatar sm" src="' + esc(u.photo) + '" alt="" referrerpolicy="no-referrer">' : '<span class="avatar sm">' + esc(first.charAt(0)) + '</span>') +
+        esc(t('signedInAs', { name: first })) + '</p>';
+    }
+    var msg = ui.startSignInMsg ? '<p class="signin-msg" role="status">' + esc(t(ui.startSignInMsg)) + '</p>' : '';
+    var today = HL.calendarToday(new Date());
+    var signInLabel = today && today.id === g.scenario ? 'calendarSignIn' : 'signInStart';
+    var gBtn = function (cls) {
+      return '<button type="button" class="btn ' + cls + ' gstart" data-signin-start' + (cloud.ready && !ui.signingIn ? '' : ' disabled') + '>' +
+        '<span class="gmark">' + G_LOGO + '</span><span>' + esc(t(ui.signingIn ? 'signingIn' : signInLabel)) + '</span></button>';
+    };
+    if (ssGet(SKIP_KEY)) {
+      // chose to play without login earlier this session: still offered, but quieter
+      return '<div class="btns center">' + startBtn + '</div>' + msg + '<div class="signin-soft">' + gBtn('ghost-btn') + '<p class="muted-note">' + esc(t('localOnly')) + '</p></div>';
+    }
+    return '<div class="signin-cta">' +
+      '<p class="benefit-lead">' + esc(t('benefitsLead')) + '</p>' +
+      '<ul class="benefits">' + [['trophy', 'ben1'], ['flag', 'ben2'], ['devices', 'ben3']].map(function (b) {
+        return '<li>' + benefitIcon(b[0]) + '<span>' + esc(t(b[1])) + '</span></li>';
+      }).join('') + '</ul>' + msg +
+      '<div class="btns center">' + gBtn('primary big-btn') + '</div>' +
+      '<button type="button" class="linkbtn play-anyway" id="btnStart">' + esc(t('playNoLogin')) + '</button>' +
+      '<p class="muted-note">' + esc(t('noLoginNote')) + '</p></div>';
+  }
+  function startWithSignIn() {
+    if (!window.HLCloud || ui.signingIn) return;
+    ui.signingIn = true; ui.startSignInMsg = null;
+    // if the sign-in becomes a redirect (iOS Safari), come back to the same setup
+    ssSet('havelykke.pendingStart', JSON.stringify({ scenario: g.scenario || null }));
+    fillStart();
+    window.HLCloud.signIn().then(function (res) {
+      ui.signingIn = false;
+      if (res && res.user) {           // popup succeeded: start right away
+        ssSet('havelykke.pendingStart', null);
+        ui.startSeen = true;
+        if ($('#startDlg').open) $('#startDlg').close();
+      }
+    }).catch(function (e) {
+      ui.signingIn = false;
+      ssSet('havelykke.pendingStart', null);
+      ui.startSignInMsg = e && /popup-closed-by-user|cancelled-popup-request|user-cancelled/.test(e.code || '') ? 'signInCancelled' : 'signInFailed';
+      if ($('#startDlg').open) fillStart();
+    });
   }
   function gameInProgress() { return g && (g.turn > 1 || g.phase !== 'choose') && g.phase !== 'end'; }
   function onStartClick(e) {
@@ -815,9 +898,9 @@
       var active = g.variants[c];
       h += '<div class="rcard" style="--c:' + CCOLOR[c] + '"><div class="rhead"><span class="big">' + iconHTML(c, 44) + '</span><div><b>' + t('creature_' + c) + '</b><br><small>' +
         HL.TERRAINS.filter(function (x) { return HL.AFFINITY[x].indexOf(c) >= 0; }).map(function (x) { return t('terrain_' + x); }).join(', ') + '</small></div></div>';
-      HL.LETTERS.forEach(function (v) {
+      (g.scenario >= 101 ? HL.LETTERS.concat('E') : HL.LETTERS).forEach(function (v) {
         h += '<div class="variant' + (v === active ? ' active' : '') + '"><div class="vhead">' + vbadge(c, v) + ' <b>' + vname(c, v) + '</b>' + (v === active ? ' <span class="thisgame">' + t('thisGame') + '</span>' : '') + '</div>' +
-          '<p>' + t('v_' + c + '_' + v + '_rule') + '</p>' + variantTable(c, v) + '</div>';
+          '<p>' + t('v_' + c + '_' + v + '_rule', { hedgehog: cn('hedgehog'), pond: bn('pond') }) + '</p>' + variantTable(c, v) + '</div>';
       });
       h += '</div>';
     });
@@ -837,14 +920,15 @@
     var sc = HL.score(g), ri = HL.ratingIndex(sc.total), scn = g.scenario ? HL.scenarioById(g.scenario) : null;
     var res = scn ? HL.scenarioResult(g) : null;
     var h = '<div class="final-head">';
-    if (scn) h += '<div class="medal">' + (res.passed ? '🏆' : '🌧️') + '</div><h2>' + t('challengeN', { n: scn.id }) + ': ' + t(res.passed ? 'chPassed' : 'chFailed') + '</h2>';
+    if (scn) h += '<div class="medal">' + (res.passed ? '🏆' : '🌧️') + '</div><h2>' + challengeLabel(scn) + ': ' + t(res.passed ? 'chPassed' : 'chFailed') + '</h2>';
     else h += '<div class="medal">🏆</div><h2>' + t('finalTitle') + '</h2>';
     h += '<p class="big-score">' + t('finalScore', { n: sc.total }) + '</p><p class="rating"><span>' + t('ratingLabel') + ':</span> <b>' + t('rating_' + ri) + '</b></p></div>';
     if (scn) h += '<div class="final-goals' + (res.passed ? ' passed' : '') + '">' + goalsHTML(scn, true) + '</div>';
+    if (res && res.passed) h += '<p class="calendar-award">🏅 ' + t('achievementEarned', { badge: achievement(scn) }) + '</p>';
     h += finalCloudNote();
     h += scoreTable(sc) + '<div class="btns center">';
-    if (scn && res.passed && HL.scenarioById(scn.id + 1)) h += '<button class="btn primary" id="btnNext">' + t('nextChallenge') + '</button>';
-    h += '<button class="btn ' + (scn && res.passed && HL.scenarioById(scn.id + 1) ? 'ghost-btn' : 'primary') + '" id="btnAgain">' + t(scn ? 'tryAgain' : 'playAgain') + '</button>' +
+    if (scn && res.passed && unlocked(scn.id + 1)) h += '<button class="btn primary" id="btnNext">' + t('nextChallenge') + '</button>';
+    h += '<button class="btn ' + (scn && res.passed && unlocked(scn.id + 1) ? 'ghost-btn' : 'primary') + '" id="btnAgain">' + t(scn ? 'tryAgain' : 'playAgain') + '</button>' +
       '<button class="btn ghost-btn" id="btnCloseFinal">' + t('close') + '</button></div>';
     $('#finalBody').innerHTML = h;
     if ($('#btnNext')) $('#btnNext').onclick = function () { $('#finalDlg').close(); startGame({ scenario: scn.id + 1 }); };
@@ -1124,7 +1208,7 @@
     if (name === 'challenges') $('#dChallenges').innerHTML = challengeList();
     else if (name === 'gamerules') {
       var scn = g.scenario ? HL.scenarioById(g.scenario) : null;
-      $('#dGameRules').innerHTML = (scn ? '<div class="drawer-goals"><h3>' + t('challengeN', { n: scn.id }) + '</h3>' + goalsHTML(scn, true) + '</div>' : '') +
+      $('#dGameRules').innerHTML = (scn ? '<div class="drawer-goals"><h3>' + challengeLabel(scn) + '</h3>' + goalsHTML(scn, true) + '</div>' : '') +
         '<div class="start-cards one">' + HL.CREATURES.map(ruleCard).join('') + '</div>';
     } else if (name === 'news') { fillNews(); markNewsSeen(); }
     else if (name === 'highscores') fillScores($('#dScores'), fresh);
@@ -1268,8 +1352,8 @@
         return '<button type="button" role="radio" aria-checked="' + on + '" data-hstab="' + (m === 'free' ? 'free' : (tab !== 'free' ? tab : (g && g.scenario) || 1)) + '">' + esc(t(m === 'free' ? 'modeFree' : 'modeChallenge')) + '</button>';
       }).join('') + '</div>';
     if (tab !== 'free') {
-      h += '<div class="hs-chips" role="radiogroup" aria-label="' + esc(t('modeChallenge')) + '">' + HL.SCENARIOS.map(function (s) {
-        return '<button type="button" role="radio" aria-checked="' + (+tab === s.id) + '" data-hstab="' + s.id + '">' + s.id + '</button>';
+      h += '<div class="hs-chips" role="radiogroup" aria-label="' + esc(t('modeChallenge')) + '">' + HL.SCENARIOS.concat(HL.CALENDAR).filter(function (s) { return unlocked(s.id) || s.id === +tab; }).map(function (s) {
+        return '<button type="button" role="radio" aria-checked="' + (+tab === s.id) + '" data-hstab="' + s.id + '">' + challengeLabel(s) + '</button>';
       }).join('') + '</div>';
     }
     if (!cloud.user) h += '<div class="hs-banner"><span>' + esc(t('hsSignIn')) + '</span>' + signInBtn('small') + '</div>';
@@ -1298,9 +1382,11 @@
 
   // ---------- setup ----------
   function startGame(opts) {
+    if (opts && opts.scenario && !unlocked(opts.scenario)) return;
     finishFx();
     g = HL.newGame(undefined, opts || null);
     ui.startView = 'rules'; ui.result = null; ui.restrHint = null; ui.lastGame = null;
+    ui.signingIn = false; ui.startSignInMsg = null;
     resetMode();
     hidePop();
     ui.ghost = null; ui.tokPreview = null; ui.finalShown = false; ui.evIdx = 0; ui.startSeen = false;
@@ -1333,7 +1419,8 @@
     $('#btnMenu').onclick = function () { openDrawer(); };
     document.addEventListener('click', function (e) {
       if (!e.target.closest) return;
-      if (e.target.closest('[data-signin]')) signIn();
+      if (e.target.closest('[data-signin-start]')) startWithSignIn();
+      else if (e.target.closest('[data-signin]')) signIn();
       else if (e.target.closest('[data-signout]')) window.HLCloud && window.HLCloud.signOut();
       else if (e.target.closest('[data-hstab]')) { ui.hsTab = e.target.closest('[data-hstab]').getAttribute('data-hstab'); fillScores($('#dScores'), true); }
     });
@@ -1439,7 +1526,10 @@
     });
     var rt;
     window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { applyLayout(); fitView(); }, 150); });
-    startGame();
+    var pending = null;
+    try { pending = JSON.parse(ssGet('havelykke.pendingStart') || 'null'); } catch (e) { pending = null; }
+    ssSet('havelykke.pendingStart', null);
+    startGame(pending && pending.scenario && unlocked(+pending.scenario) ? { scenario: +pending.scenario } : null);
   }
   // exposed for headless checks
   window.HavelykkeUI = { get game() { return g; }, get lang() { return lang; }, ui: ui, render: render };

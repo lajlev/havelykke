@@ -333,6 +333,29 @@
       D: { table: [0, 5, 7, 9, 11] }                // per butterfly pair: types seen 2+ times around the pair
     }
   };
+  // Calendar cards award a fixed amount for each qualifying token.
+  VARIANTS.hedgehog.E = { each: 4 };
+  VARIANTS.bee.E = { each: 4 };
+  VARIANTS.frog.E = { each: 4 };
+  VARIANTS.robin.E = { each: 4 };
+  VARIANTS.butterfly.E = { each: 5 };
+
+  function scoreCalendarToken(board, creature) {
+    var count = tokenKeys(board, creature).filter(function (k) {
+      var adjacent = neighborKeys(k).map(function (n) { return board[n]; }).filter(Boolean);
+      switch (creature) {
+        case 'hedgehog': return adjacent.filter(function (cell) { return cell.token === creature; }).length === 1;
+        case 'bee': return adjacent.some(function (cell) { return cell.token === 'hedgehog'; });
+        case 'frog': return board[k].tile.terrains.indexOf('pond') !== -1;
+        case 'robin': return adjacent.length <= 3;
+        case 'butterfly':
+          return new Set(adjacent.map(function (cell) { return cell.token; }).filter(function (token) {
+            return token && token !== creature;
+          })).size >= 3;
+      }
+    }).length;
+    return { count: count, points: count * VARIANTS[creature].E.each };
+  }
   var LETTERS = ['A', 'B', 'C', 'D'];
   function defaultVariants() { var v = {}; CREATURES.forEach(function (c) { v[c] = 'A'; }); return v; }
 
@@ -399,6 +422,7 @@
 
   // ---- Hedgehogs (groups are maximal, so separate groups never touch) ----
   function scoreHedgehog(board, variant) {
+    if (variant === 'E') return scoreCalendarToken(board, 'hedgehog');
     var v = variant || 'A', V = VARIANTS.hedgehog[v];
     var sizes = components(tokenKeys(board, 'hedgehog')).map(function (c) { return c.length; });
     var pts = 0, count = 0;
@@ -420,6 +444,7 @@
 
   // ---- Bees (groups may touch; each bee counts in one piece; best split wins) ----
   function scoreBee(board, variant) {
+    if (variant === 'E') return scoreCalendarToken(board, 'bee');
     var v = variant || 'A', T = VARIANTS.bee[v].table;
     var comps = components(tokenKeys(board, 'bee'));
     var total = 0, pieces = [];
@@ -493,6 +518,7 @@
     });
   }
   function scoreFrog(board, variant) {
+    if (variant === 'E') return scoreCalendarToken(board, 'frog');
     var v = variant || 'A', V = VARIANTS.frog[v];
     var pts = 0, count = 0;
     frogRuns(board).forEach(function (run) {
@@ -533,6 +559,7 @@
     return pairs;
   }
   function scoreRobin(board, variant) {
+    if (variant === 'E') return scoreCalendarToken(board, 'robin');
     var v = variant || 'A', V = VARIANTS.robin[v];
     var keys = tokenKeys(board, 'robin'), set = toSet(keys);
     var lone = keys.filter(function (k) { return !neighborKeys(k).some(function (n) { return set[n]; }); });
@@ -577,6 +604,7 @@
     return cnt;
   }
   function scoreButterfly(board, variant) {
+    if (variant === 'E') return scoreCalendarToken(board, 'butterfly');
     var v = variant || 'A', T = VARIANTS.butterfly[v].table;
     var keys = tokenKeys(board, 'butterfly');
     var pts = 0;
@@ -694,7 +722,46 @@
     { id: 15, variants: vs('ADADA'), goals: [{ type: 'total', min: 100 }, { type: 'bedPts', terrain: 'herb', min: 5 },
       { type: 'anyBeds', count: 3, min: 7 }, { type: 'anyCreatures', count: 2, min: 20 }] }
   ];
-  function scenarioById(id) { for (var i = 0; i < SCENARIOS.length; i++) if (SCENARIOS[i].id === +id) return SCENARIOS[i]; return null; }
+  var CALENDAR = [
+    ['EEEEE', 65, { type: 'placeCount', min: 2, creature: 'hedgehog' }],
+    ['AEEEE', 68, { type: 'placeCount', min: 2, creature: 'bee' }],
+    ['EBEEE', 70, { type: 'bedPts', min: 4, terrain: 'pond' }],
+    ['EECEE', 70, { type: 'placeCount', min: 3, creature: 'robin' }],
+    ['EEEDE', 72, { type: 'placeCount', min: 3, creature: 'butterfly' }],
+    ['EEEEA', 74, { type: 'bedPts', min: 5, terrain: 'orchard' }],
+    ['BECEE', 75, { type: 'creaturePts', min: 8, creature: 'bee' }],
+    ['EDEBE', 76, { type: 'creaturePts', min: 8, creature: 'frog' }],
+    ['ECEEA', 77, { type: 'creaturePts', min: 8, creature: 'robin' }],
+    ['EEBCE', 78, { type: 'creaturePts', min: 10, creature: 'butterfly' }],
+    ['CEEEE', 79, { type: 'bedPts', min: 6, terrain: 'veg' }],
+    ['EDCEE', 80, { type: 'bedPts', min: 6, terrain: 'flower' }],
+    ['EBEDE', 81, { type: 'bedPts', min: 6, terrain: 'herb' }],
+    ['EEADE', 82, { type: 'creaturePts', min: 12, creature: 'hedgehog' }],
+    ['DEEEB', 83, { type: 'creatureTotal', min: 42 }],
+    ['EEEDC', 84, { type: 'bedTotal', min: 28 }],
+    ['EEEEB', 85, { type: 'placeEach', min: 2 }],
+    ['ABEEE', 86, { type: 'eachCreaturePts', min: 4 }],
+    ['EAEBE', 87, { type: 'creaturePts', min: 12, creature: 'frog' }],
+    ['ECEEE', 88, { type: 'creaturePts', min: 12, creature: 'robin' }],
+    ['EEBEE', 89, { type: 'creaturePts', min: 15, creature: 'butterfly' }],
+    ['DECEE', 90, { type: 'creaturePts', min: 16, creature: 'bee' }],
+    ['EDEEB', 92, { type: 'bedTotal', min: 32 }],
+    ['EEEEE', 95, { type: 'eachCreaturePts', min: 5 }],
+  ].map(function (door, i) {
+    return { id: 101 + i, day: i + 1, variants: vs(door[0]), goals: [{ type: 'total', min: door[1] }, door[2]] };
+  });
+  var ALL_SCENARIOS = SCENARIOS.concat(CALENDAR);
+
+  function calendarUnlocked(day, date) {
+    return date >= new Date(2026, 11, day);
+  }
+
+  function calendarToday(date) {
+    return date.getMonth() === 11 && date.getDate() <= 24 && calendarUnlocked(date.getDate(), date)
+      ? CALENDAR[date.getDate() - 1] : null;
+  }
+
+  function scenarioById(id) { for (var i = 0; i < ALL_SCENARIOS.length; i++) if (ALL_SCENARIOS[i].id === +id) return ALL_SCENARIOS[i]; return null; }
   function restrictionsOf(g) { var sc = g && g.scenario ? scenarioById(g.scenario) : null; return (sc && sc.restrictions) || []; }
 
   // The restriction that forbids this creature on this tile, if any.
@@ -839,7 +906,7 @@
     canHoldToken: canHoldToken, validTokenTargets: validTokenTargets, placeToken: placeToken, discardToken: discardToken,
     soloRefill: soloRefill, components: components,
     scoreHedgehog: scoreHedgehog, scoreBee: scoreBee, scoreFrog: scoreFrog, scoreRobin: scoreRobin, scoreButterfly: scoreButterfly,
-    SCENARIOS: SCENARIOS, scenarioById: scenarioById, tokenRestriction: tokenRestriction, tokenTargets: tokenTargets,
+    SCENARIOS: SCENARIOS, CALENDAR: CALENDAR, calendarUnlocked: calendarUnlocked, calendarToday: calendarToday, scenarioById: scenarioById, tokenRestriction: tokenRestriction, tokenTargets: tokenTargets,
     tileRestriction: tileRestriction, tileRestrictionWaived: tileRestrictionWaived, tilePositions: tilePositions,
     fullScoreCount: fullScoreCount, goalProgress: goalProgress, scenarioResult: scenarioResult,
     VARIANTS: VARIANTS, LETTERS: LETTERS, drawVariants: drawVariants, defaultVariants: defaultVariants,
