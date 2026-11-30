@@ -395,6 +395,166 @@ test('random games score with every variant combination without errors', functio
   }
 });
 
+console.log('Solo challenges');
+function goal(board, nature, id, type) { return HL.goalProgress(board, nature, id).filter(function (x) { return x.goal.type === type; })[0]; }
+function gameWith(id, b) { var g = HL.newGame(5, { scenario: id }); if (b) g.board = b; return g; }
+test('15 challenges with fixed variants; a challenge game uses them', function () {
+  assert.strictEqual(HL.SCENARIOS.length, 15);
+  HL.SCENARIOS.forEach(function (sc, i) {
+    assert.strictEqual(sc.id, i + 1);
+    HL.CREATURES.forEach(function (c) { assert(HL.LETTERS.indexOf(sc.variants[c]) >= 0); });
+    assert(sc.goals.length >= 1 && sc.goals.length <= 4 && sc.goals[0].type === 'total');
+  });
+  var g = HL.newGame(9, { scenario: 5 });
+  assert.deepStrictEqual(g.variants, { hedgehog: 'C', bee: 'D', frog: 'B', robin: 'B', butterfly: 'B' });
+  assert.strictEqual(g.scenario, 5);
+  assert.strictEqual(HL.newGame(9).scenario, null);
+  assert.deepStrictEqual(HL.newGame(9).deck.map(function (x) { return x.id; }), g.deck.map(function (x) { return x.id; }), 'same deck as a free game');
+});
+test('goal: total, creature total, bed total, creature points, bed points', function () {
+  var b = toks(row(0, 0, 2, 'hedgehog'));
+  assert.deepStrictEqual([goal(b, 0, 1, 'total').value, goal(b, 0, 1, 'total').ok], [HL.scoreBoard(b, 0).total, false]);
+  var b7 = toks(row(0, 0, 4, 'robin').map(function (x, i) { return [i * 2, 0, 'robin']; }));
+  var r7 = goal(b7, 0, 7, 'creaturePts');  // robin D: pairs by types between; empty between -> 0
+  assert.strictEqual(r7.target, 20);
+  assert.strictEqual(r7.value, HL.scoreRobin(b7, 'D').points);
+  var pond = board([[0, 0, ['pond']], [1, 0, ['pond']], [2, 0, ['pond']], [3, 0, ['pond']], [4, 0, ['pond']]]);
+  var g8 = goal(pond, 0, 8, 'bedPts');
+  assert.deepStrictEqual([g8.value, g8.ok], [5, true]);
+  assert.strictEqual(goal(pond, 0, 14, 'bedTotal').value, HL.scoreBoard(pond, 0).terrainTotal);
+  assert.strictEqual(goal(pond, 0, 10, 'creatureTotal').value, 0);
+});
+test('goal: each creature / each bed / any N beds / any N creatures', function () {
+  var b = board([[0, 0, ['pond']], [1, 0, ['pond']], [2, 0, ['veg']]]);
+  assert.strictEqual(goal(b, 0, 9, 'eachBedPts').value, 0, 'flower, herb, orchard are missing');
+  assert.strictEqual(goal(b, 0, 9, 'eachCreaturePts').value, 0);
+  var big = [];
+  for (var i = 0; i < 7; i++) { big.push([i, 0, ['pond']]); big.push([i, 2, ['herb']]); big.push([i, 4, ['orchard']]); }
+  var any = goal(board(big), 0, 10, 'anyBeds');
+  assert.deepStrictEqual([any.value, any.target, any.ok], [3, 3, true], 'three beds of 7+ points');
+  var ac = goal(toks(row(0, 0, 1, 'hedgehog')), 0, 15, 'anyCreatures');
+  assert.deepStrictEqual([ac.value, ac.target, ac.ok], [0, 2, false]);
+});
+test('goal: place at least N of each creature / N of one creature', function () {
+  var list = [];
+  HL.CREATURES.forEach(function (c, ci) { for (var i = 0; i < 4; i++) list.push([i * 2, ci * 2, c]); });
+  assert(goal(toks(list), 0, 6, 'placeEach').ok);
+  assert(!goal(toks(list.slice(1)), 0, 6, 'placeEach').ok);
+  var five = toks([0, 2, 4, 6, 8].map(function (q) { return [q, 0, 'robin']; }));
+  assert(goal(five, 0, 13, 'placeCount').ok);
+  assert.strictEqual(goal(toks([[0, 0, 'robin']]), 0, 13, 'placeCount').value, 1);
+});
+test('goal: every [butterfly] must touch a [bee] (checked at the end)', function () {
+  var ok = toks([[0, 0, 'butterfly'], [1, 0, 'bee'], [5, 5, 'butterfly'], [5, 6, 'bee']]);
+  var m = goal(ok, 0, 13, 'mustAdjacent');
+  assert.deepStrictEqual([m.value, m.target, m.ok], [2, 2, true]);
+  assert(!goal(toks([[0, 0, 'butterfly'], [1, 0, 'bee'], [5, 5, 'butterfly']]), 0, 13, 'mustAdjacent').ok);
+  assert(!goal(toks([[1, 0, 'bee']]), 0, 13, 'mustAdjacent').ok, 'needs at least one butterfly');
+});
+test('fully scored: top of the point table, per variant', function () {
+  // hedgehog B: every trio; bee A: every line of 4; frog A: run of 7+; robin A: 8+ loners; butterfly A: 5 types around
+  var V = { hedgehog: 'B', bee: 'A', frog: 'A', robin: 'A', butterfly: 'A' };
+  assert.strictEqual(HL.fullScoreCount(toks(row(0, 0, 3, 'hedgehog').concat(row(0, 3, 3, 'hedgehog'))), V), 2);
+  assert.strictEqual(HL.fullScoreCount(toks(row(0, 0, 4, 'bee')), V), 1);
+  assert.strictEqual(HL.fullScoreCount(toks(row(0, 0, 7, 'frog')), V), 1);
+  assert.strictEqual(HL.fullScoreCount(toks(row(0, 0, 6, 'frog')), V), 0);
+  var b = toks([[0, 0, 'butterfly'], [1, 0, 'bee'], [1, -1, 'hedgehog'], [0, -1, 'frog'], [-1, 0, 'robin'], [-1, 1, 'butterfly']]);
+  assert.strictEqual(HL.fullScoreCount(b, V), 1, 'the butterfly at (0,0) has all 5 types around it; the other one does not');
+});
+test('fully scored: C and D variants', function () {
+  var V = { hedgehog: 'C', bee: 'D', frog: 'C', robin: 'C', butterfly: 'C' };
+  assert.strictEqual(HL.fullScoreCount(toks([[0, 0, 'hedgehog']].concat(row(3, 0, 2, 'hedgehog'), row(8, 0, 3, 'hedgehog'))), V), 1, 'one of each size');
+  var ring = HL.neighborKeys(K(0, 0)).map(function (k) { var p = HL.parseKey(k); return [p[0], p[1], 'bee']; });
+  assert.strictEqual(HL.fullScoreCount(toks(ring), V), 1, 'a ring of 6');
+  assert.strictEqual(HL.fullScoreCount(toks(row(0, 0, 5, 'frog')), V), 1, 'frog C: run of exactly 5');
+  var hd = { hedgehog: 'D', bee: 'C', frog: 'D', robin: 'D', butterfly: 'D' };
+  assert.strictEqual(HL.fullScoreCount(toks(row(0, 0, 4, 'hedgehog')), hd), 1, 'hedgehog D: group of 4');
+  assert.strictEqual(HL.fullScoreCount(toks(row(0, 0, 8, 'bee')), hd), 1, 'bee C: group of 8');
+});
+test('restriction: two creatures can never be placed next to each other', function () {
+  var g = gameWith(8, board([[0, 0, null, 'bee'], [1, 0], [3, 0]]));
+  assert(HL.tokenRestriction(g, K(1, 0), 'hedgehog'), 'next to a bee');
+  assert.strictEqual(HL.tokenRestriction(g, K(3, 0), 'hedgehog'), null);
+  assert.deepStrictEqual(HL.tokenTargets(g, 'hedgehog'), [K(3, 0)]);
+  g.phase = 'placeToken'; g.held = { token: 'hedgehog', tile: g.board[K(1, 0)].tile, tileIdx: 0, tokenIdx: 0 };
+  assert.strictEqual(HL.placeToken(g, K(1, 0)), false, 'enforced in placeToken');
+  assert(HL.placeToken(g, K(3, 0)));
+  assert.strictEqual(HL.tokenRestriction(gameWith(1, g.board), K(1, 0), 'hedgehog'), null, 'free of restrictions outside challenge 8');
+});
+test("restriction: a creature can't be placed on a bed", function () {
+  var g = gameWith(12, board([[0, 0, ['pond']], [2, 0, ['pond', 'veg']], [4, 0, ['herb']]]));
+  assert(HL.tokenRestriction(g, K(0, 0), 'frog'));
+  assert(HL.tokenRestriction(g, K(2, 0), 'frog'), 'any half counts');
+  assert.strictEqual(HL.tokenRestriction(g, K(4, 0), 'frog'), null);
+  assert.strictEqual(HL.tokenRestriction(g, K(0, 0), 'bee'), null);
+});
+test("restriction: two beds can't touch; enforced per rotation; waived if the tile fits nowhere", function () {
+  var g = gameWith(11, board([[0, 0, ['flower']]]));
+  var pondTile = { id: 'p', terrains: ['pond'], creatures: ['frog'], keystone: true };
+  assert(HL.tileRestriction(g, K(1, 0), pondTile, 0), 'pond next to flower');
+  assert.strictEqual(HL.tilePositions(g, pondTile).length, HL.validTilePositions(g.board).length, 'fits nowhere -> waived');
+  assert(HL.tileRestrictionWaived(g, pondTile));
+  // dual tile: one rotation puts the herb half against the flower bed, which is fine
+  var dual = { id: 'd', terrains: ['pond', 'herb'], creatures: ['frog'], keystone: false };
+  var ok = [0, 1, 2, 3, 4, 5].filter(function (r) { return !HL.tileRestriction(g, K(1, 0), dual, r); });
+  assert(ok.length > 0 && ok.length < 6, 'some rotations allowed: ' + ok);
+  g.phase = 'placeTile'; g.held = { tile: dual, token: null, tileIdx: 0, tokenIdx: 0 };
+  var bad = [0, 1, 2, 3, 4, 5].filter(function (r) { return ok.indexOf(r) < 0; })[0];
+  assert.strictEqual(HL.placeTile(g, K(1, 0), bad), false);
+  assert(HL.placeTile(g, K(1, 0), ok[0]));
+});
+test('challenge result: passed only when every goal is met', function () {
+  var g = gameWith(1);
+  var r = HL.scenarioResult(g);
+  assert.strictEqual(r.passed, false);
+  assert.strictEqual(r.goals.length, 1);
+  assert.strictEqual(HL.scenarioResult(HL.newGame(3)).passed, false, 'no challenge, nothing to pass');
+});
+test('random challenge games always finish (restrictions never get stuck)', function () {
+  [8, 11, 12, 14].forEach(function (id) {
+    for (var s = 0; s < 15; s++) {
+      var g = HL.newGame(500 + s, { scenario: id }), rand = HL.makeRng(s), guard = 0;
+      while (g.phase !== 'end' && guard++ < 200) {
+        HL.selectPair(g, Math.floor(rand() * 4));
+        var spots = HL.tilePositions(g, g.held.tile), placed = false;
+        for (var i = 0; i < spots.length && !placed; i++) for (var r = 0; r < 6 && !placed; r++) placed = HL.placeTile(g, spots[(i + s) % spots.length], r);
+        assert(placed, 'tile placed in challenge ' + id);
+        var tg = HL.tokenTargets(g, g.held.token);
+        if (tg.length) assert(HL.placeToken(g, tg[0])); else HL.discardToken(g);
+      }
+      assert.strictEqual(g.phase, 'end');
+      HL.scenarioResult(g);
+    }
+  });
+});
+
+console.log('Cloud sync merge (pure)');
+var Sync = require('../js/sync.js');
+test('progress merge: union of passed challenges, max best score per challenge', function () {
+  var m = Sync.mergeProgress({ passed: { 1: true, 2: true }, best: { 1: 81, 2: 79, 3: 40 } }, { passed: { 3: true }, best: { 1: 90, 2: 60, 4: 12 } });
+  assert.deepStrictEqual(m.passed, { 1: true, 2: true, 3: true });
+  assert.deepStrictEqual(m.best, { 1: 90, 2: 79, 3: 40, 4: 12 });
+  assert.deepStrictEqual(Sync.mergeProgress(null, undefined), { passed: {}, best: {} });
+  assert.deepStrictEqual(Sync.mergeProgress({ passed: { 5: false }, best: { 5: 'x', 6: -3 } }, {}), { passed: {}, best: {} }, 'junk ignored');
+});
+test('settings merge: last write wins by timestamp; unknown keys dropped; missing keys kept from the older side', function () {
+  var local = { skin: 'xmas', lang: 'en', sound: 'off', seenVersion: '1.7.0', updatedAt: 200, junk: 1 };
+  var cloud = { skin: 'garden', lang: 'da', updatedAt: 100 };
+  assert.deepStrictEqual(Sync.mergeSettings(local, cloud), { skin: 'xmas', lang: 'en', sound: 'off', seenVersion: '1.7.0', updatedAt: 200 });
+  var newer = Sync.mergeSettings({ skin: 'xmas', sound: 'off', updatedAt: 50 }, { skin: 'garden', lang: 'da', updatedAt: 300 });
+  assert.deepStrictEqual(newer, { skin: 'garden', lang: 'da', sound: 'off', updatedAt: 300 });
+  assert.strictEqual(Sync.mergeSettings({ skin: 'xmas' }, null).skin, 'xmas', 'a fresh device without cloud data keeps its settings');
+});
+test('user merge combines both parts; score entry matches the Firestore rules', function () {
+  var u = Sync.mergeUser({ progress: { passed: { 1: true } }, settings: { lang: 'en', updatedAt: 5 } }, { progress: { best: { 1: 70 } }, settings: { lang: 'da', updatedAt: 9 } });
+  assert.deepStrictEqual(u, { progress: { passed: { 1: true }, best: { 1: 70 } }, settings: { lang: 'da', updatedAt: 9 } });
+  var e = Sync.scoreEntry({ uid: 'abc', displayName: 'Michael Lajlev', score: 93.6, challengeId: 7, theme: 'xmas', variants: { bee: 'A' } });
+  assert.deepStrictEqual(e, { uid: 'abc', displayName: 'Michael', score: 94, mode: 'challenge', challengeId: '7', theme: 'xmas', variants: { bee: 'A' } });
+  assert(Number.isInteger(e.score) && typeof e.challengeId === 'string');
+  var f = Sync.scoreEntry({ uid: 'abc', displayName: '', score: 999 });
+  assert.deepStrictEqual([f.mode, f.score, f.displayName, 'challengeId' in f], ['free', 250, '?', false]);
+});
+
 console.log('i18n (da + en)');
 test('both languages define exactly the same keys, none empty', function () {
   var da = Object.keys(L.I18N.da).sort(), en = Object.keys(L.I18N.en).sort();
@@ -416,6 +576,46 @@ test('every terrain, creature, rule and rating has a name in both languages', fu
   assert.strictEqual(L.translate('da', 'turn', { n: 3, max: 20 }), 'Tur 3/20');
   assert.strictEqual(L.translate('en', 'turn', { n: 3, max: 20 }), 'Turn 3/20');
   assert.strictEqual(L.translate('xx', 'title'), 'Havelykke', 'unknown language falls back to Danish');
+});
+test('changelog: VERSION is the newest entry; every entry has DA and EN text, newest first', function () {
+  var CL = require('../js/changelog.js');
+  assert(/^\d+\.\d+\.\d+$/.test(CL.VERSION));
+  assert.strictEqual(CL.CHANGELOG[0].version, CL.VERSION);
+  var num = function (v) { return v.split('.').reduce(function (a, x) { return a * 1000 + +x; }, 0); };
+  CL.CHANGELOG.forEach(function (e, i) {
+    assert(/^\d{4}-\d{2}-\d{2}$/.test(e.date), e.version + ' date');
+    assert(e.items.da.length && e.items.da.length === e.items.en.length, e.version + ': same number of DA and EN items');
+    e.items.da.concat(e.items.en).forEach(function (x) { assert(String(x).trim().length, e.version + ' empty item'); });
+    if (i) assert(num(CL.CHANGELOG[i - 1].version) > num(e.version) && CL.CHANGELOG[i - 1].date >= e.date, 'newest first');
+  });
+  var all = JSON.stringify(CL.CHANGELOG).toLowerCase();
+  ['cascadia', 'wildlife', 'habitat', 'keystone', 'salmon', 'hawk'].forEach(function (w) { assert(all.indexOf(w) < 0, 'found ' + w); });
+});
+test('themed (skin) keys exist in both languages, override a base key, and keep placeholders', function () {
+  L.SKINS.filter(function (k) { return k !== 'garden'; }).forEach(function (skin) {
+    var da = L.I18N.da[skin], en = L.I18N.en[skin];
+    assert(da && en, skin + ' dictionaries in both languages');
+    assert.deepStrictEqual(Object.keys(da).sort(), Object.keys(en).sort(), skin + ': same keys in da and en');
+    var ph = function (s) { return (String(s).match(/\{\w+\}/g) || []).sort().join(); };
+    Object.keys(da).forEach(function (k) {
+      assert(L.I18N.da[k] != null && L.I18N.en[k] != null, skin + '.' + k + ' has a base (garden) text in both languages');
+      assert(String(da[k]).length && String(en[k]).length, skin + '.' + k + ' not empty');
+      assert.strictEqual(ph(da[k]), ph(L.I18N.da[k]), skin + '.' + k + ' keeps the da placeholders');
+      assert.strictEqual(ph(en[k]), ph(L.I18N.en[k]), skin + '.' + k + ' keeps the en placeholders');
+    });
+    ['da', 'en'].forEach(function (lang) {
+      // every creature, terrain and variant name has a themed text; others fall back to the base text
+      HL.CREATURES.forEach(function (c) {
+        assert(L.I18N[lang][skin]['creature_' + c], lang + ' ' + skin + ' creature_' + c);
+        HL.LETTERS.forEach(function (v) { assert(L.I18N[lang][skin]['v_' + c + '_' + v + '_name'], lang + ' ' + skin + ' ' + c + v); });
+      });
+      HL.TERRAINS.forEach(function (x) { assert(L.I18N[lang][skin]['terrain_' + x], lang + ' ' + skin + ' terrain_' + x); });
+      assert.strictEqual(L.translate(lang, 'turn', { n: 1, max: 20 }, skin), L.translate(lang, 'turn', { n: 1, max: 20 }), 'unthemed keys fall back');
+    });
+  });
+  assert.strictEqual(L.translate('da', 'creature_hedgehog', null, 'xmas'), 'Rensdyr');
+  assert.strictEqual(L.translate('en', 'creature_hedgehog', null, 'xmas'), 'Reindeer');
+  assert.strictEqual(L.translate('en', 'creature_hedgehog'), 'Hedgehog');
 });
 test('placeholders match between languages', function () {
   Object.keys(L.I18N.da).forEach(function (k) {

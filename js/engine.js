@@ -115,7 +115,8 @@
   }
 
   // ---------- Game ----------
-  function newGame(seed) {
+  // opts.scenario: a challenge id (1–15); its variants replace the random draw.
+  function newGame(seed, opts) {
     if (seed == null) seed = Math.floor(Math.random() * 1e9);
     var rand = makeRng(seed);
     var all = shuffle(buildAllTiles(rand), rand);
@@ -139,6 +140,9 @@
     for (var i = 0; i < 4; i++) { g.market.tiles.push(drawTile(g)); g.market.tokens.push(drawToken(g)); }
     autoOverpopulation(g);
     g.variants = drawVariants(rand); // drawn last so the deck order for a seed is unchanged
+    g.scenario = null;
+    var sc = opts && opts.scenario ? scenarioById(opts.scenario) : null;
+    if (sc) { g.scenario = sc.id; g.variants = Object.assign({}, sc.variants); }
     return g;
   }
 
@@ -233,10 +237,11 @@
   }
   function placeTile(g, k, rot) {
     if (g.phase !== 'placeTile' || !isValidTilePos(g.board, k)) return false;
+    if (tileRestriction(g, k, g.held.tile, rot) && !tileRestrictionWaived(g, g.held.tile)) return false;
     g.board[k] = { tile: g.held.tile, rot: ((rot % 6) + 6) % 6, token: null };
     g.held.placedAt = k;
     g.phase = 'placeToken';
-    if (!g.held.token || validTokenTargets(g.board, g.held.token).length === 0) emit(g, 'noTarget', { creature: g.held.token });
+    if (!g.held.token || tokenTargets(g, g.held.token).length === 0) emit(g, 'noTarget', { creature: g.held.token });
     return true;
   }
   function canHoldToken(cell, creature) {
@@ -248,6 +253,7 @@
   }
   function placeToken(g, k) {
     if (g.phase !== 'placeToken' || !g.held.token || !canHoldToken(g.board[k], g.held.token)) return false;
+    if (tokenRestriction(g, k, g.held.token)) return false;
     var cell = g.board[k];
     cell.token = g.held.token;
     if (cell.tile.keystone) { g.nature++; emit(g, 'seed', {}); }
@@ -545,17 +551,17 @@
       pr.between.forEach(function (k) { var t = board[k] && board[k].token; if (t && t !== 'robin') types[t] = true; });
       return tableValue(V.table, Object.keys(types).length);
     });
-    var best = { points: 0, count: 0 };
-    (function pick(i, used, pts, cnt) {
-      if (pts > best.points) best = { points: pts, count: cnt };
+    var best = { points: 0, count: 0, picked: [] };
+    (function pick(i, used, pts, chosen) {
+      if (pts > best.points) best = { points: pts, count: chosen.length, picked: chosen.slice() };
       for (var j = i; j < pairs.length; j++) {
         var pr = pairs[j];
         if (used[pr.a] || used[pr.b] || !vals[j]) continue;
         used[pr.a] = used[pr.b] = true;
-        pick(j + 1, used, pts + vals[j], cnt + 1);
+        pick(j + 1, used, pts + vals[j], chosen.concat([vals[j]]));
         used[pr.a] = used[pr.b] = false;
       }
-    })(0, {}, 0, 0);
+    })(0, {}, 0, []);
     return best;
   }
 
@@ -581,17 +587,17 @@
         var c = neighbourCounts(board, pr, 'butterfly');
         return tableValue(T, Object.keys(c).filter(function (t) { return c[t] >= 2; }).length);
       });
-      var best = { points: 0, count: 0 };
-      (function pick(i, used, p, n) {
-        if (p > best.points || (p === best.points && n > best.count)) best = { points: p, count: n };
+      var best = { points: 0, count: 0, picked: [] };
+      (function pick(i, used, p, chosen) {
+        if (p > best.points || (p === best.points && chosen.length > best.count)) best = { points: p, count: chosen.length, picked: chosen.slice() };
         for (var j = i; j < pairs.length; j++) {
           var a = pairs[j][0], b = pairs[j][1];
           if (used[a] || used[b]) continue;
           used[a] = used[b] = true;
-          pick(j + 1, used, p + vals[j], n + 1);
+          pick(j + 1, used, p + vals[j], chosen.concat([vals[j]]));
           used[a] = used[b] = false;
         }
-      })(0, {}, 0, 0);
+      })(0, {}, 0, []);
       return best;
     }
     keys.forEach(function (k) {
@@ -660,6 +666,168 @@
     return idx;
   }
 
+
+  // ---------- Solo challenges (scenarios) ----------
+  // Variants per creature are fixed; all goals must be met. Restrictions are enforced while placing.
+  // Shorthand: variant letters in the order hedgehog, bee, frog, robin, butterfly.
+  function vs(letters) { var v = {}; ['hedgehog', 'bee', 'frog', 'robin', 'butterfly'].forEach(function (c, i) { v[c] = letters[i]; }); return v; }
+  var SCENARIOS = [
+    { id: 1, variants: vs('AAAAA'), goals: [{ type: 'total', min: 80 }] },
+    { id: 2, variants: vs('BBBBB'), goals: [{ type: 'total', min: 80 }] },
+    { id: 3, variants: vs('CCCCC'), goals: [{ type: 'total', min: 80 }] },
+    { id: 4, variants: vs('DDDDD'), goals: [{ type: 'total', min: 85 }] },
+    { id: 5, variants: vs('CDBBB'), goals: [{ type: 'total', min: 85 }, { type: 'fullScore', min: 3 }] },
+    { id: 6, variants: vs('DBCCB'), goals: [{ type: 'total', min: 85 }, { type: 'placeEach', min: 4 }] },
+    { id: 7, variants: vs('BCCDC'), goals: [{ type: 'total', min: 90 }, { type: 'creaturePts', creature: 'robin', min: 20 }] },
+    { id: 8, variants: vs('CBBAD'), goals: [{ type: 'total', min: 90 }, { type: 'bedPts', terrain: 'pond', min: 5 }],
+      restrictions: [{ type: 'noAdjacent', a: 'hedgehog', b: 'bee' }] },
+    { id: 9, variants: vs('CADCB'), goals: [{ type: 'total', min: 90 }, { type: 'eachCreaturePts', min: 10 }, { type: 'eachBedPts', min: 5 }] },
+    { id: 10, variants: vs('CBDBB'), goals: [{ type: 'total', min: 95 }, { type: 'creatureTotal', min: 60 }, { type: 'anyBeds', count: 3, min: 7 }] },
+    { id: 11, variants: vs('BAACA'), goals: [{ type: 'total', min: 95 }, { type: 'creaturePts', creature: 'hedgehog', min: 30 }],
+      restrictions: [{ type: 'noTouch', a: 'flower', b: 'pond' }] },
+    { id: 12, variants: vs('ABAAC'), goals: [{ type: 'total', min: 95 }, { type: 'fullScore', min: 1 }, { type: 'anyBeds', count: 1, min: 12 }],
+      restrictions: [{ type: 'notOn', creature: 'frog', terrain: 'pond' }] },
+    { id: 13, variants: vs('DCCBC'), goals: [{ type: 'total', min: 100 }, { type: 'fullScore', min: 1 }, { type: 'placeCount', creature: 'robin', min: 5 },
+      { type: 'mustAdjacent', a: 'butterfly', b: 'bee' }] },
+    { id: 14, variants: vs('ACBAD'), goals: [{ type: 'total', min: 100 }, { type: 'bedTotal', min: 35 }],
+      restrictions: [{ type: 'noTouch', a: 'veg', b: 'pond' }, { type: 'noTouch', a: 'flower', b: 'orchard' }] },
+    { id: 15, variants: vs('ADADA'), goals: [{ type: 'total', min: 100 }, { type: 'bedPts', terrain: 'herb', min: 5 },
+      { type: 'anyBeds', count: 3, min: 7 }, { type: 'anyCreatures', count: 2, min: 20 }] }
+  ];
+  function scenarioById(id) { for (var i = 0; i < SCENARIOS.length; i++) if (SCENARIOS[i].id === +id) return SCENARIOS[i]; return null; }
+  function restrictionsOf(g) { var sc = g && g.scenario ? scenarioById(g.scenario) : null; return (sc && sc.restrictions) || []; }
+
+  // The restriction that forbids this creature on this tile, if any.
+  function tokenRestriction(g, k, creature) {
+    var rs = restrictionsOf(g), cell = g.board[k];
+    for (var i = 0; i < rs.length; i++) {
+      var r = rs[i];
+      if (r.type === 'noAdjacent' && (creature === r.a || creature === r.b)) {
+        var other = creature === r.a ? r.b : r.a;
+        if (neighborKeys(k).some(function (n) { return g.board[n] && g.board[n].token === other; })) return r;
+      }
+      if (r.type === 'notOn' && creature === r.creature && cell && cell.tile.terrains.indexOf(r.terrain) >= 0) return r;
+    }
+    return null;
+  }
+  // Token targets with the challenge's restrictions applied.
+  function tokenTargets(g, creature) {
+    return validTokenTargets(g.board, creature).filter(function (k) { return !tokenRestriction(g, k, creature); });
+  }
+  // The "can't touch" restriction this tile would break at k with rotation rot, if any.
+  function tileRestriction(g, k, tile, rot) {
+    var rs = restrictionsOf(g).filter(function (r) { return r.type === 'noTouch'; });
+    if (!rs.length) return null;
+    var e = tileEdges(tile, rot), p = parseKey(k);
+    for (var i = 0; i < 6; i++) {
+      var n = key(p[0] + DIRS[i][0], p[1] + DIRS[i][1]);
+      if (!g.board[n]) continue;
+      var en = tileEdges(g.board[n].tile, g.board[n].rot)[(i + 3) % 6];
+      for (var j = 0; j < rs.length; j++) {
+        var r = rs[j];
+        if ((e[i] === r.a && en === r.b) || (e[i] === r.b && en === r.a)) return r;
+      }
+    }
+    return null;
+  }
+  function tileFitsSomewhere(g, k, tile) { for (var r = 0; r < 6; r++) if (!tileRestriction(g, k, tile, r)) return true; return false; }
+  // If a tile can't go anywhere without breaking a "can't touch" rule, the rule is waived for that tile
+  // (so the game can never get stuck).
+  function tileRestrictionWaived(g, tile) {
+    return !validTilePositions(g.board).some(function (k) { return tileFitsSomewhere(g, k, tile); });
+  }
+  // Spaces where the tile fits in at least one rotation.
+  function tilePositions(g, tile) {
+    var all = validTilePositions(g.board);
+    if (!tile || !restrictionsOf(g).some(function (r) { return r.type === 'noTouch'; })) return all;
+    var ok = all.filter(function (k) { return tileFitsSomewhere(g, k, tile); });
+    return ok.length ? ok : all;
+  }
+
+  // "Fully scored": reaching the top of a variant's point table, counted per scoring group.
+  // (Documented for players in the rules; see full_<creature>_<variant> texts.)
+  function fullScoreCount(board, variants) {
+    variants = variants || defaultVariants();
+    var n = 0, v;
+    v = variants.hedgehog;
+    var hs = components(tokenKeys(board, 'hedgehog')).map(function (c) { return c.length; });
+    if (v === 'A') n += hs.filter(function (x) { return x === 2; }).length >= 4 ? 1 : 0;
+    else if (v === 'B') n += hs.filter(function (x) { return x === 3; }).length;
+    else if (v === 'C') n += [1, 2, 3].every(function (s) { return hs.indexOf(s) >= 0; }) ? 1 : 0;
+    else n += hs.filter(function (x) { return x === 4; }).length;
+    v = variants.bee;
+    var bp = scoreBee(board, v).lines;
+    var beeTop = { A: 4, B: 4, C: 8, D: 6 }[v];
+    n += bp.filter(function (p) { return p.length >= beeTop; }).length;
+    v = variants.frog;
+    frogRuns(board).forEach(function (run) {
+      if (v === 'A' && run.length >= 7) n++;
+      else if (v === 'B' && run.length >= 5) n++;
+      else if (v === 'C' && run.length === 5) n++;
+      else if (v === 'D' && scoreFrog(runBoard(board, run), 'D').points >= 10) n++;
+    });
+    v = variants.robin;
+    var rb = scoreRobin(board, v);
+    if (v === 'A' && rb.count >= 8) n++;
+    else if (v === 'B' && rb.count >= 7) n++;
+    else if (v === 'C' && rb.count >= 6) n++;
+    else if (v === 'D') n += rb.picked.filter(function (x) { return x >= VARIANTS.robin.D.table[4]; }).length;
+    v = variants.butterfly;
+    if (v === 'D') n += scoreButterfly(board, 'D').picked.filter(function (x) { return x >= VARIANTS.butterfly.D.table[4]; }).length;
+    else tokenKeys(board, 'butterfly').forEach(function (k) {
+      var c = neighbourCounts(board, [k], v === 'A' ? null : 'butterfly'), types = Object.keys(c);
+      if (v === 'A' && types.length >= 5) n++;
+      else if (v === 'B' && types.filter(function (t) { return c[t] >= 2; }).length >= 3) n++;
+      else if (v === 'C' && types.some(function (t) { return c[t] >= 6; })) n++;
+    });
+    return n;
+  }
+  // a board holding just one frog run and its neighbours (to score a single run)
+  function runBoard(board, run) {
+    var b = {}, inRun = toSet(run);
+    run.forEach(function (k) {
+      b[k] = board[k];
+      neighborKeys(k).forEach(function (m) { if (board[m] && !inRun[m] && board[m].token !== 'frog') b[m] = board[m]; });
+    });
+    return b;
+  }
+  function countTokens(board, creature) { return tokenKeys(board, creature).length; }
+
+  // Live progress of every goal: { goal, value, target, ok }.
+  function goalProgress(board, nature, scenarioId) {
+    var scn = scenarioById(scenarioId);
+    if (!scn) return [];
+    var sc = scoreBoard(board, nature, scn.variants);
+    return scn.goals.map(function (gl) {
+      var value, target = gl.min;
+      switch (gl.type) {
+        case 'total': value = sc.total; break;
+        case 'fullScore': value = fullScoreCount(board, scn.variants); break;
+        case 'placeEach': value = Math.min.apply(null, CREATURES.map(function (c) { return countTokens(board, c); })); break;
+        case 'creaturePts': value = sc.creatures[gl.creature].points; break;
+        case 'bedPts': value = sc.terrains[gl.terrain].points; break;
+        case 'eachCreaturePts': value = Math.min.apply(null, CREATURES.map(function (c) { return sc.creatures[c].points; })); break;
+        case 'eachBedPts': value = Math.min.apply(null, TERRAINS.map(function (x) { return sc.terrains[x].points; })); break;
+        case 'creatureTotal': value = sc.creatureTotal; break;
+        case 'bedTotal': value = sc.terrainTotal; break;
+        case 'anyBeds': value = TERRAINS.filter(function (x) { return sc.terrains[x].points >= gl.min; }).length; target = gl.count; break;
+        case 'anyCreatures': value = CREATURES.filter(function (c) { return sc.creatures[c].points >= gl.min; }).length; target = gl.count; break;
+        case 'placeCount': value = countTokens(board, gl.creature); break;
+        case 'mustAdjacent':
+          // every [a] must touch at least one [b]; needs at least one [a]
+          var as = tokenKeys(board, gl.a);
+          value = as.filter(function (k) { return neighborKeys(k).some(function (n) { return board[n] && board[n].token === gl.b; }); }).length;
+          target = Math.max(1, as.length);
+          break;
+      }
+      return { goal: gl, value: value, target: target, ok: value >= target };
+    });
+  }
+  function scenarioResult(g) {
+    var p = goalProgress(g.board, g.nature, g.scenario);
+    return { goals: p, passed: p.length > 0 && p.every(function (x) { return x.ok; }) };
+  }
+
   var HL = {
     TERRAINS: TERRAINS, CREATURES: CREATURES, AFFINITY: AFFINITY, DIRS: DIRS, TABLES: TABLES, RATINGS: RATINGS,
     TURNS: TURNS, SOLO_TILES: SOLO_TILES, BIG_GROUP: BIG_GROUP, BIG_GROUP_BONUS: BIG_GROUP_BONUS,
@@ -671,6 +839,9 @@
     canHoldToken: canHoldToken, validTokenTargets: validTokenTargets, placeToken: placeToken, discardToken: discardToken,
     soloRefill: soloRefill, components: components,
     scoreHedgehog: scoreHedgehog, scoreBee: scoreBee, scoreFrog: scoreFrog, scoreRobin: scoreRobin, scoreButterfly: scoreButterfly,
+    SCENARIOS: SCENARIOS, scenarioById: scenarioById, tokenRestriction: tokenRestriction, tokenTargets: tokenTargets,
+    tileRestriction: tileRestriction, tileRestrictionWaived: tileRestrictionWaived, tilePositions: tilePositions,
+    fullScoreCount: fullScoreCount, goalProgress: goalProgress, scenarioResult: scenarioResult,
     VARIANTS: VARIANTS, LETTERS: LETTERS, drawVariants: drawVariants, defaultVariants: defaultVariants,
     bestPartition: bestPartition, isBeeShape: isBeeShape, ringCentres: ringCentres, frogRuns: frogRuns, sightPairs: sightPairs,
     largestTerrainGroup: largestTerrainGroup, scoreBoard: scoreBoard, score: score, ratingIndex: ratingIndex
