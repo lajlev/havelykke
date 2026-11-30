@@ -82,6 +82,37 @@ body {
 .board-ctrls .btn[hidden] { display: none; }
 @keyframes pulse { 50% { box-shadow: 0 3px 0 #9c4d2a, 0 0 0 7px rgba(200,105,63,.25); } }
 
+/* ---------- rule popover: next to a hovered/focused token, or from the ⓘ button on touch ---------- */
+.rule-pop {
+  position: fixed; z-index: 50; left: 0; top: 0; width: min(320px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow-y: auto;
+  border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.3); animation: pop-in .14s ease-out;
+  pointer-events: none; /* a hover popover never blocks clicks on the token or the pair */
+}
+.rule-pop.tap { pointer-events: auto; }
+.rule-pop .scard { margin: 0; }
+.delta { pointer-events: none; }
+.delta text { fill: #fff; font-family: var(--font-body); font-size: 13px; font-weight: 800; }
+[data-rule] { cursor: help; }
+.slot [data-rule], .board-wrap .target [data-rule], .spot [data-rule] { cursor: inherit; }
+.tokwrap { position: relative; display: inline-block; }
+.tokfocus { display: block; border-radius: 50%; }
+.tokfocus:focus-visible { outline: 3px solid var(--mustard); outline-offset: 1px; }
+/* ⓘ: only on touch screens; 24px visible, 36px hit area */
+.tokwrap .info-btn { display: none; }
+@media (hover: none) {
+  .tokwrap .info-btn {
+    display: grid; place-items: center; position: absolute; right: -14px; top: -14px; z-index: 2;
+    width: 36px; height: 36px; padding: 0; margin: 0; border: 0; background: transparent; cursor: pointer;
+    font: italic 800 15px/1 Georgia, 'Times New Roman', serif; color: var(--green); touch-action: manipulation;
+  }
+  .info-btn::before {
+    content: ''; position: absolute; inset: 6px; border-radius: 50%; background: var(--card); border: 2px solid var(--green);
+    box-shadow: 0 1px 3px rgba(0,0,0,.25); z-index: -1;
+  }
+  .info-btn[aria-expanded="true"]::before { background: var(--mustard); }
+  .info-btn:focus-visible { outline: 3px solid var(--mustard); outline-offset: -2px; border-radius: 50%; }
+}
+
 /* ---------- in hand (floating while placing) ---------- */
 .inhand {
   position: absolute; left: 16px; bottom: 16px; z-index: 5; max-width: calc(100% - 100px);
@@ -278,9 +309,12 @@ table.score .tot td { border-top: 2px solid var(--green); font-size: 17px; font-
   .slot .mini { width: min(27vw, 150px); }
   .slot .mtok { width: min(15vw, 88px); }
   .menu-btn { left: 12px; top: 12px; }
+
   .hud { right: 12px; top: 12px; }
   .board-ctrls { right: 12px; bottom: 12px; }
-  .inhand { left: 12px; bottom: 12px; max-width: calc(100% - 84px); padding: 6px 8px; gap: 6px; }
+  .inhand { left: 12px; bottom: 12px; max-width: calc(100% - 84px); width: max-content; flex-wrap: nowrap; padding: 6px 8px; gap: 8px; }
+  .inhand .btns { max-width: 230px; }
+  #toast { top: 64px; }
   .inhand .btn { padding: 6px 10px; font-size: 13px; }
   .inhand .btn.icon { width: 36px; height: 36px; }
   .held .mini { width: 50px; height: 50px; }

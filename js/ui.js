@@ -61,21 +61,21 @@
     if (tile.keystone) {
       var c = tile.creatures[0];
       s += '<circle r="22" fill="none" stroke="#f6cf5a" stroke-width="3" stroke-dasharray="4 3"/>';
-      s += '<circle r="18" fill="#fffaf0" fill-opacity=".95" stroke="' + CCOLOR[c] + '" stroke-width="2.5" filter="url(#f-lift)"/>' + emo(c, 0, 0, 30);
+      s += '<g data-rule="' + c + '"><circle r="18" fill="#fffaf0" fill-opacity=".95" stroke="' + CCOLOR[c] + '" stroke-width="2.5" filter="url(#f-lift)"/>' + emo(c, 0, 0, 30) + '</g>';
       s += '<circle cx="21" cy="-21" r="12" fill="#fffaf0" stroke="#e07a8a" stroke-width="2" filter="url(#f-lift)"/>' +
         '<image class="emo" href="' + ART + 'icon_heart.webp" x="11" y="-31" width="20" height="20"/>';
       return s;
     }
     tile.creatures.forEach(function (c, i) {
-      s += '<circle cx="' + pos[i][0] + '" cy="' + pos[i][1] + '" r="' + r + '" fill="#fffaf0" fill-opacity=".93" stroke="' + CCOLOR[c] + '" stroke-width="2" filter="url(#f-lift)"/>' +
-        emo(c, pos[i][0], pos[i][1], Math.round(r * 1.75));
+      s += '<g data-rule="' + c + '"><circle cx="' + pos[i][0] + '" cy="' + pos[i][1] + '" r="' + r + '" fill="#fffaf0" fill-opacity=".93" stroke="' + CCOLOR[c] + '" stroke-width="2" filter="url(#f-lift)"/>' +
+        emo(c, pos[i][0], pos[i][1], Math.round(r * 1.75)) + '</g>';
     });
     return s;
   }
   function tokenDisc(c, r) {
     r = r || 21;
-    return '<g filter="url(#f-shadow)"><circle r="' + r + '" fill="#fffaf0" stroke="' + CCOLOR[c] + '" stroke-width="' + (r / 6).toFixed(1) + '"/></g>' +
-      emo(c, 0, 0, Math.round(r * 1.6));
+    return '<g data-rule="' + c + '"><g filter="url(#f-shadow)"><circle r="' + r + '" fill="#fffaf0" stroke="' + CCOLOR[c] + '" stroke-width="' + (r / 6).toFixed(1) + '"/></g>' +
+      emo(c, 0, 0, Math.round(r * 1.6)) + '</g>';
   }
   function tileSVG(tile, rot, token) {
     var s = SIZE - 1.5, out = '', v = '-' + variant(tile) + ')';
@@ -103,7 +103,7 @@
   }
   function miniToken(c) {
     if (!c) return '<svg viewBox="-26 -26 52 52" class="mtok"><circle r="20" fill="none" stroke="#b9ab8a" stroke-dasharray="3 3"/></svg>';
-    return '<svg viewBox="-26 -26 52 52" class="mtok"><title>' + esc(t('creature_' + c)) + '</title>' + tokenDisc(c, 21) + '</svg>';
+    return '<svg viewBox="-26 -26 52 52" class="mtok">' + tokenDisc(c, 21) + '</svg>';
   }
 
   // ---------- board ----------
@@ -138,7 +138,7 @@
           prev = '<g class="target previewing" data-act="token" data-k="' + k + '"' + tr + '>' +
             '<polygon points="' + poly(HEX_ANG, SIZE - 3) + '"/><g class="tok-preview">' + tokenDisc(g.held.token, 23) + '</g>' +
             '<g class="tap-pill" transform="translate(0,' + (SIZE - 4) + ')"><rect x="' + (-w / 2) + '" y="-11" width="' + w + '" height="22" rx="11"/>' +
-            '<text text-anchor="middle" dominant-baseline="central" y="0.5">' + esc(lbl) + '</text></g></g>';
+            '<text text-anchor="middle" dominant-baseline="central" y="0.5">' + esc(lbl) + '</text></g>' + deltaBadge() + '</g>';
           return;
         }
         h += '<g class="target" data-act="token" data-k="' + k + '"' + tr + '>' +
@@ -333,8 +333,9 @@
     }
     var held = '';
     if (g.held) {
-      held = '<div class="held" title="' + esc(t('held')) + '">' +
-        (g.phase === 'placeTile' ? miniTile(g.held.tile, ui.ghost ? ui.ghost.rot : 0) : '') + miniToken(g.held.token) + '</div>';
+      var hc = g.held.token;
+      held = '<div class="held">' + (g.phase === 'placeTile' ? miniTile(g.held.tile, ui.ghost ? ui.ghost.rot : 0) : '') +
+        (hc ? '<span class="tokwrap"><span class="tokfocus" tabindex="0" data-rule="' + hc + '" aria-label="' + esc(t('held') + ': ' + t('creature_' + hc)) + '">' + miniToken(hc) + '</span>' + infoBtn(hc) + '</span>' : miniToken(null)) + '</div>';
     }
     var zp = $('#zPlace');
     var tokPhase = g.phase === 'placeToken' && g.held && g.held.token && HL.validTokenTargets(g.board, g.held.token).length;
@@ -360,7 +361,8 @@
       var tokLbl = m.tokens[i] ? t('creature_' + m.tokens[i]) : t('empty');
       h += '<div class="' + cls + '" data-i="' + i + '">' +
         '<button class="mtile' + (tileSel ? ' sel' : '') + (ui.mode === 'free' ? ' sep' : '') + '" data-act="mtile" data-i="' + i + '" aria-label="' + esc(tileLbl) + '"' + (active ? '' : ' disabled') + '>' + miniTile(m.tiles[i], 0) + '</button>' +
-        '<button class="mtoken' + (tokSel ? ' sel' : '') + (ui.mode === 'wipe' ? ' wipe' : '') + '" data-act="mtoken" data-i="' + i + '" aria-label="' + esc(tokLbl) + '"' + (active ? '' : ' disabled') + '>' + miniToken(m.tokens[i]) + '</button>' +
+        '<span class="tokwrap"><button class="mtoken' + (tokSel ? ' sel' : '') + (ui.mode === 'wipe' ? ' wipe' : '') + '" data-act="mtoken" data-i="' + i + '"' + (m.tokens[i] ? ' data-rule="' + m.tokens[i] + '"' : '') + ' aria-label="' + esc(tokLbl) + '"' + (active ? '' : ' disabled') + '>' + miniToken(m.tokens[i]) + '</button>' +
+        (m.tokens[i] ? infoBtn(m.tokens[i]) : '') + '</span>' +
         '</div>';
     }
     $('#market').innerHTML = h;
@@ -398,7 +400,11 @@
     h += '<tr class="tot"><td>' + t('total') + '</td><td class="pts">' + sc.total + '</td></tr></tbody></table>';
     return h;
   }
-  function renderScore() { $('#score').innerHTML = scoreTable(HL.score(g)); }
+  function renderScore() {
+    var sc = HL.score(g); ui.lastScore = sc;
+    ui.preview = g.phase === 'placeToken' && ui.tokPreview && g.held && g.held.token ? { c: g.held.token, k: ui.tokPreview, d: previewDelta(ui.tokPreview, g.held.token) } : null;
+    $('#score').innerHTML = scoreTable(sc);
+  }
   var TURN_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#f6cf5a" stroke="#7d6a48" stroke-width="2"/><path d="M12 7v5l3.5 2.2" stroke="#2f4a32" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>';
   function renderHud() {
     var n = g.phase === 'end' ? g.maxTurns : g.turn;
@@ -418,7 +424,8 @@
     lb.textContent = (lang === 'da' ? 'English' : 'Dansk'); lb.title = t('langToggleTitle');
   }
   function render() {
-    renderHud(); renderMarket(); renderActions(); renderBoard(); renderScore(); applyLayout();
+    renderHud(); renderMarket(); renderActions(); renderScore(); renderBoard(); applyLayout();
+    if (ui.pop && ui.popAnchor && !ui.popAnchor.isConnected) hidePop();
     if ($('#rulesDlg').open) fillRules();
     if ($('#finalDlg').open) fillFinal();
     if ($('#startDlg').open) fillStart();
@@ -459,15 +466,60 @@
     }
     return '<div class="ptable"><div class="pt-lbl"><span>' + by + note + '</span><span>' + t('points') + '</span></div><div class="chips">' + chips + '</div></div>';
   }
+  function ruleCard(c) {
+    var v = g.variants[c];
+    return '<div class="scard" style="--c:' + CCOLOR[c] + '"><div class="scard-head"><span class="big">' + iconHTML(c, 46) + '</span><div><b>' + vname(c, v) + '</b> ' + vbadge(c, v) +
+      '<br><small>' + t('creature_' + c) + '</small></div></div><p>' + t('v_' + c + '_' + v + '_rule') + '</p>' + variantTable(c, v) + '</div>';
+  }
+  // ---- rule popover next to a hovered/focused token, or opened from the ⓘ button on touch screens ----
+  var popTimer = 0;
+  function showPop(c, anchor, mode) {
+    clearTimeout(popTimer);
+    var pop = $('#rulePop');
+    ui.pop = c; ui.popAnchor = anchor; ui.popMode = mode;
+    pop.innerHTML = ruleCard(c);
+    pop.classList.toggle('tap', mode === 'tap');
+    pop.setAttribute('role', mode === 'tap' ? 'dialog' : 'tooltip');
+    pop.setAttribute('aria-label', vname(c, g.variants[c]));
+    pop.hidden = false;
+    placePop(anchor);
+    if (anchor.getAttribute('data-info') != null) anchor.setAttribute('aria-expanded', 'true');
+  }
+  function hidePop() {
+    clearTimeout(popTimer);
+    if (ui.popAnchor && ui.popAnchor.getAttribute('data-info') != null) ui.popAnchor.setAttribute('aria-expanded', 'false');
+    ui.pop = null; ui.popAnchor = null; ui.popMode = null;
+    $('#rulePop').hidden = true;
+  }
+  // beside the token if there is room, otherwise above/below it; always inside the viewport
+  function placePop(anchor) {
+    var pop = $('#rulePop'), r = anchor.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight, m = 10;
+    var pw = pop.offsetWidth, ph = pop.offsetHeight, x, y;
+    if (r.right + m + pw <= W - 8) x = r.right + m;
+    else if (r.left - m - pw >= 8) x = r.left - m - pw;
+    if (x != null) y = r.top + r.height / 2 - ph / 2;
+    else {
+      x = r.left + r.width / 2 - pw / 2;
+      y = r.top - m - ph >= 8 ? r.top - m - ph : r.bottom + m;
+    }
+    pop.style.left = Math.round(Math.max(8, Math.min(x, W - pw - 8))) + 'px';
+    pop.style.top = Math.round(Math.max(8, Math.min(y, H - ph - 8))) + 'px';
+  }
+  function infoBtn(c) {
+    return '<button type="button" class="info-btn" data-info="' + c + '" aria-expanded="false" aria-label="' + esc(t('infoBtn', { creature: t('creature_' + c) })) + '">i</button>';
+  }
+  // Points this creature would gain or lose if the previewed token were placed (creature score only).
+  function previewDelta(k, c) {
+    var b2 = Object.assign({}, g.board), v = g.variants[c];
+    b2[k] = Object.assign({}, g.board[k], { token: c });
+    var sc = { hedgehog: HL.scoreHedgehog, bee: HL.scoreBee, frog: HL.scoreFrog, robin: HL.scoreRobin, butterfly: HL.scoreButterfly }[c];
+    return sc(b2, v).points - sc(g.board, v).points;
+  }
   // Start-of-game overlay: this game's five creature rules.
   function fillStart() {
     var fresh = g.turn === 1 && g.phase === 'choose' && !ui.startSeen;
     var h = '<div class="start-head"><img class="start-art" src="' + ART + 'title.webp" width="720" height="252" alt=""><h2>' + t('gameRules') + '</h2><p>' + t('startIntro') + '</p></div><div class="start-cards">';
-    HL.CREATURES.forEach(function (c) {
-      var v = g.variants[c];
-      h += '<div class="scard" style="--c:' + CCOLOR[c] + '"><div class="scard-head"><span class="big">' + iconHTML(c, 46) + '</span><div><b>' + vname(c, v) + '</b> ' + vbadge(c, v) +
-        '<br><small>' + t('creature_' + c) + '</small></div></div><p>' + t('v_' + c + '_' + v + '_rule') + '</p>' + variantTable(c, v) + '</div>';
-    });
+    HL.CREATURES.forEach(function (c) { h += ruleCard(c); });
     h += '</div><div class="btns center"><button class="btn primary big-btn" id="btnStart">' + t(fresh ? 'startGame' : 'continueBtn') + '</button></div>';
     $('#startBody').innerHTML = h;
     $('#btnStart').onclick = function () { ui.startSeen = true; $('#startDlg').close(); };
@@ -532,11 +584,18 @@
   function startGame() {
     g = HL.newGame();
     resetMode();
+    hidePop();
     ui.ghost = null; ui.tokPreview = null; ui.finalShown = false; ui.evIdx = 0; ui.startSeen = false;
     render();
     fitView();
     flushEvents();
     showStart();
+  }
+  function deltaBadge() {
+    if (!ui.preview) return '';
+    var d = ui.preview.d, txt = (d > 0 ? '+' : '') + d, col = d > 0 ? '#4f8a3a' : d < 0 ? '#b5452c' : '#7d6a48';
+    return '<g class="delta" transform="translate(24,-26)"><title>' + esc(t('placeGain', { n: txt, creature: t('creature_' + ui.preview.c) })) + '</title>' +
+      '<circle r="14" fill="' + col + '" stroke="#fff8e6" stroke-width="2.5"/><text text-anchor="middle" dominant-baseline="central" y="0.5">' + txt + '</text></g>';
   }
   function openDrawer() { renderScore(); renderHud(); openDlg($('#drawer')); }
   function init() {
@@ -551,6 +610,41 @@
       ui.sheetCollapsed = !ui.sheetCollapsed; renderMarket(); applyLayout();
     };
     $('#btnMenu').onclick = openDrawer;
+    // Desktop: hovering (or focusing) any creature token shows its rule after a short delay.
+    var canHover = window.matchMedia('(hover: hover)');
+    document.addEventListener('pointerover', function (e) {
+      if (e.pointerType !== 'mouse' || !canHover.matches || ui.popMode === 'tap') return;
+      var el = e.target.closest && e.target.closest('[data-rule]');
+      if (!el) return;
+      if (ui.popAnchor === el) { clearTimeout(popTimer); return; }
+      clearTimeout(popTimer);
+      popTimer = setTimeout(function () { if (el.isConnected) showPop(el.getAttribute('data-rule'), el, 'hover'); }, 150);
+    });
+    document.addEventListener('pointerout', function (e) {
+      if (e.pointerType !== 'mouse') return;
+      var el = e.target.closest && e.target.closest('[data-rule]');
+      if (!el || (e.relatedTarget && el.contains(e.relatedTarget))) return;
+      clearTimeout(popTimer);
+      if (ui.popMode === 'hover') hidePop();
+    });
+    document.addEventListener('focusin', function (e) {
+      var el = e.target.closest && e.target.closest('[data-rule]');
+      if (el && ui.popMode !== 'tap') showPop(el.getAttribute('data-rule'), el, 'focus');
+    });
+    document.addEventListener('focusout', function (e) {
+      if (ui.popMode === 'focus' && e.target.closest && e.target.closest('[data-rule]')) hidePop();
+    });
+    // Touch: the ⓘ button opens/closes the rule and never selects the pair (handled before #market sees the click).
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-info]');
+      if (!b) return;
+      e.stopPropagation(); e.preventDefault();
+      if (ui.pop && ui.popAnchor === b) hidePop(); else showPop(b.getAttribute('data-info'), b, 'tap');
+    }, true);
+    document.addEventListener('pointerdown', function (e) {
+      if (ui.popMode === 'tap' && !e.target.closest('#rulePop') && !e.target.closest('[data-info]')) hidePop();
+    });
+    window.addEventListener('resize', function () { if (ui.pop && ui.popAnchor) placePop(ui.popAnchor); });
     $('#btnCloseMenu').onclick = function () { $('#drawer').close(); };
     $('#btnGameRules').onclick = function () { $('#drawer').close(); showStart(); };
     $('#btnRules').onclick = function () { $('#drawer').close(); fillRules(); openDlg($('#rulesDlg')); };
@@ -577,7 +671,8 @@
       else if (k === 'e' || k === 'r') rotate(1);
       else if (k === 'enter') confirmPlace();
       else if (k === 'escape') {
-        if (ui.tokPreview) { ui.tokPreview = null; render(); }
+        if (ui.pop) hidePop();
+        else if (ui.tokPreview) { ui.tokPreview = null; render(); }
         else if (g.phase === 'placeTile') { HL.cancelSelection(g); ui.ghost = null; afterAction(); }
         else if (ui.mode !== 'normal') { resetMode(); render(); }
       }
