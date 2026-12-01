@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="da">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Havelykke</title>
+  <style>
+    :root { font: 16px/1.35 system-ui, sans-serif; color: #222820; background: #edf0e9; }
+    body { margin: 0; }
+    .controls, main { max-width: 54rem; margin: 1rem auto; padding: 1rem; box-sizing: border-box; }
+    .controls { display: flex; align-items: end; gap: .75rem; flex-wrap: wrap; }
+    label { display: grid; gap: .25rem; font-weight: 600; }
+    select, button { font: inherit; padding: .4rem .6rem; }
+    button { cursor: pointer; }
+    main { background: white; }
+    header { border-bottom: 2px solid #395c43; padding-bottom: .5em; margin-bottom: .7em; }
+    h1 { font: bold 2em/1.1 Georgia, serif; margin: 0 0 .2em; }
+    p { margin: 0; }
+    #intro { margin-top: .3em; }
+    .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1em; }
+    section { break-inside: avoid; margin-bottom: .8em; }
+    h2 { display: flex; align-items: center; gap: .4em; border-bottom: 1px solid #859182; font-size: 1.15em; margin: 0 0 .4em; }
+    h2 img { width: 1.9em; height: 1.9em; object-fit: contain; }
+    ol { margin: 0; padding: 0; list-style: none; }
+    li { display: grid; grid-template-columns: 1.6em 1fr; gap: .25em; margin-bottom: .4em; }
+    .letter { border: 1px solid #859182; text-align: center; align-self: start; font-weight: bold; }
+    .score { font-weight: 600; }
+    @media screen and (max-width: 640px) { .columns { grid-template-columns: 1fr; } }
+    @page { size: A4 portrait; margin: 10mm; }
+    @media print {
+      :root { background: white; color: black; font-size: 9pt; line-height: 1.2; }
+      .controls { display: none; }
+      main { max-width: none; margin: 0; padding: 0; }
+      .rule { display: inline; }
+    }
+  </style>
+</head>
+<body>
+  <div class="controls">
+    <label><span id="language-label">Sprog</span>
+      <select id="language">
+        <option value="da" lang="da">Dansk</option>
+        <option value="en" lang="en">English</option>
+      </select>
+    </label>
+    <label><span id="edition-label"></span><select id="edition"></select></label>
+    <button id="print" type="button"></button>
+  </div>
+  <main>
+    <header>
+      <h1 id="heading"></h1>
+      <p id="subtitle"></p>
+      <p id="intro"></p>
+    </header>
+    <div class="columns" id="cards"></div>
+  </main>
+  <script src="js/engine.js"></script>
+  <script src="js/i18n.js"></script>
+  <script>
+    const copy = {
+      da: {
+        language: 'Sprog', edition: 'Udgave', print: 'Udskriv / gem som PDF',
+        title: 'Havelykke · Pointguide',
+        intro: 'Brug den aktive variant for hver brik. Variant E bruges kun i julekalenderens udfordringer.',
+        extra: n => '+' + n + ' pr. ekstra par',
+        beeShapes: ['Enkelt', 'Par', 'Trekant', 'Rombe'],
+        sight: 'Sigtelinjen kan gå over tomme felter. En brik af samme type i sigtelinjen spærrer.',
+        onePair: 'Hver brik tæller i højst ét par.'
+      },
+      en: {
+        language: 'Language', edition: 'Edition', print: 'Print / save as PDF',
+        title: 'Havelykke · Scoring reference',
+        intro: 'Use the active variant for each token. Variant E is exclusive to Christmas calendar challenges.',
+        extra: n => '+' + n + ' per additional pair',
+        beeShapes: ['Single', 'Pair', 'Triangle', 'Diamond'],
+        sight: 'Sight crosses empty spaces. A token of the same type blocks the line.',
+        onePair: 'Each token can belong to at most one pair.'
+      }
+    };
+    const byId = id => document.getElementById(id);
+    const language = byId('language');
+    const edition = byId('edition');
+    const capped = new Set(['bee.C', 'frog.A', 'frog.B', 'robin.A', 'robin.B']);
+    const columns = [['hedgehog', 'bee', 'frog'], ['robin', 'butterfly']];
+
+    function pointsFor(token, variant, t, labels) {
+      const rule = HL.VARIANTS[token][variant];
+      const key = 'v_' + token + '_' + variant;
+      if (variant === 'E') return t('calendarPerToken') + ' → ' + rule.each;
+      if (!rule.table) return t(key + '_by') + (token === 'hedgehog' ? ' → ' + rule.each : '');
+      const id = token + '.' + variant;
+      const scores = rule.table.flatMap((points, index) => {
+        if (index === 0 || !points) return [];
+        const count = index + (capped.has(id) && index === rule.table.length - 1 ? '+' : '');
+        const label = id === 'bee.B' ? labels.beeShapes[index - 1] : count;
+        return [label + ' → ' + points];
+      });
+      if (rule.extra) scores.push(labels.extra(rule.extra));
+      return t(key + '_by') + ' · ' + scores.join(' · ');
+    }
+
+    function render() {
+      const lang = language.value;
+      const skin = edition.value || 'garden';
+      const labels = copy[lang];
+      const t = (key, params) => HLi18n.translate(lang, key, params, skin);
+      document.documentElement.lang = lang;
+      document.title = labels.title;
+      byId('language-label').textContent = labels.language;
+      byId('edition-label').textContent = labels.edition;
+      byId('print').textContent = labels.print;
+      edition.replaceChildren(new Option(t('skinGarden'), 'garden'), new Option(t('skinXmas'), 'xmas'));
+      edition.value = skin;
+      byId('heading').textContent = labels.title;
+      byId('subtitle').textContent = edition.selectedOptions[0].textContent + ' · A–E';
+      byId('intro').textContent = labels.intro;
+      const art = skin === 'xmas' ? 'assets/art/xmas/' : 'assets/art/';
+      const params = { hedgehog: t('creature_hedgehog'), pond: t('terrain_pond') };
+
+      byId('cards').innerHTML = columns.map(tokens => '<div>' + tokens.map(token => {
+        const variants = HL.LETTERS.concat('E').map(variant => {
+          const key = 'v_' + token + '_' + variant;
+          let rule = t(key + '_rule', params);
+          if (token === 'robin' && ['B', 'C', 'D'].includes(variant)) rule += ' ' + labels.sight;
+          if (variant === 'D' && ['robin', 'butterfly'].includes(token)) rule += ' ' + labels.onePair;
+          return '<li><span class="letter">' + variant + '</span><div><b>' + t(key + '_name') + '</b>' +
+            ' <p class="rule">' + rule + '</p><p class="score">' + pointsFor(token, variant, t, labels) + '</p></div></li>';
+        }).join('');
+        return '<section><h2><img src="' + art + 'tok_' + token + '.webp" alt="">' +
+          t('creature_' + token) + '</h2><ol>' + variants + '</ol></section>';
+      }).join('') + '</div>').join('');
+    }
+
+    language.addEventListener('change', render);
+    edition.addEventListener('change', render);
+    byId('print').addEventListener('click', () => window.print());
+    render();
+  </script>
+</body>
+</html>
