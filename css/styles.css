@@ -64,6 +64,7 @@ body {
 }
 #defs { position: absolute; width: 0; height: 0; overflow: hidden; }
 .emo { pointer-events: none; }
+.placed-token .emo { opacity: .8; }
 .ico { display: inline-block; vertical-align: -0.3em; object-fit: contain; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
@@ -192,7 +193,7 @@ body.placing .inhand, body.ended .inhand { display: flex; animation: pop-in .22s
 .ghost-ring { fill: none; stroke: var(--mustard); stroke-width: 4; }
 .target { cursor: pointer; }
 .target polygon { fill: rgba(255,240,160,.18); stroke: var(--target-stroke); stroke-width: 3.5; }
-.target circle { fill: rgba(255,255,255,.0); stroke: #fff6c9; stroke-width: 3; stroke-dasharray: 5 5; animation: spin 6s linear infinite; transform-box: fill-box; transform-origin: center; }
+.target > circle { fill: rgba(255,255,255,.0); stroke: #fff6c9; stroke-width: 3; stroke-dasharray: 5 5; animation: spin 6s linear infinite; transform-box: fill-box; transform-origin: center; }
 .target:hover polygon { fill: rgba(255,240,160,.4); }
 .target.previewing polygon { fill: rgba(255,240,160,.42); stroke: #fff6c9; stroke-width: 4.5; }
 .tok-preview { opacity: .78; animation: tokpulse 1.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }

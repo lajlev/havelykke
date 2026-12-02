@@ -188,26 +188,24 @@
   }
   function allowedSVG(tile) {
     var n = tile.creatures.length;
-    var pos = n === 1 ? [[0, 0]] : n === 2 ? [[-15, 0], [15, 0]] : [[-15, -8], [15, -8], [0, 15]];
-    var r = n === 1 ? 17 : n === 2 ? 14 : 13;
-    var s = '';
+    var pos = n === 1 ? [[0, 0]] : n === 2 ? [[-16, 0], [16, 0]] : [[-16, -9], [16, -9], [0, 19]];
+    var s = tile.keystone ? '<circle r="20" fill="none" stroke="#f6cf5a" stroke-width="3" stroke-dasharray="4 3"/>' : '';
+    tile.creatures.forEach(function (c, i) {
+      var x = pos[i][0], y = pos[i][1];
+      s += '<g class="token-indicator" data-rule="' + c + '"><circle cx="' + x + '" cy="' + y +
+        '" r="14" fill="#fffaf0" stroke="' + CCOLOR[c] + '" stroke-width="2.5" filter="url(#f-lift)"/>' +
+        emo(c, x, y, 24) + '</g>';
+    });
     if (tile.keystone) {
-      var c = tile.creatures[0];
-      s += '<circle r="22" fill="none" stroke="#f6cf5a" stroke-width="3" stroke-dasharray="4 3"/>';
-      s += '<g data-rule="' + c + '"><circle r="18" fill="#fffaf0" fill-opacity=".95" stroke="' + CCOLOR[c] + '" stroke-width="2.5" filter="url(#f-lift)"/>' + emo(c, 0, 0, 30) + '</g>';
       s += '<circle cx="21" cy="-21" r="12" fill="#fffaf0" stroke="#e07a8a" stroke-width="2" filter="url(#f-lift)"/>' +
         '<image class="emo" href="' + ART + 'icon_heart.webp" x="11" y="-31" width="20" height="20"/>';
-      return s;
     }
-    tile.creatures.forEach(function (c, i) {
-      s += '<g data-rule="' + c + '"><circle cx="' + pos[i][0] + '" cy="' + pos[i][1] + '" r="' + r + '" fill="#fffaf0" fill-opacity=".93" stroke="' + CCOLOR[c] + '" stroke-width="2" filter="url(#f-lift)"/>' +
-        emo(c, pos[i][0], pos[i][1], Math.round(r * 1.75)) + '</g>';
-    });
     return s;
   }
-  function tokenDisc(c, r) {
+  function tokenDisc(c, r, placed) {
     r = r || 21;
-    return '<g data-rule="' + c + '"><g filter="url(#f-shadow)"><circle r="' + r + '" fill="#fffaf0" stroke="' + CCOLOR[c] + '" stroke-width="' + (r / 6).toFixed(1) + '"/></g>' +
+    return '<g' + (placed ? ' class="placed-token"' : '') + ' data-rule="' + c + '"><g filter="url(#f-shadow)"><circle r="' + r +
+      '" fill="#fffaf0" stroke="' + CCOLOR[c] + '" stroke-width="' + (placed ? 5 : (r / 6).toFixed(1)) + '"/></g>' +
       emo(c, 0, 0, Math.round(r * 1.6)) + '</g>';
   }
   function tileSVG(tile, rot, token) {
@@ -223,7 +221,7 @@
         '" stroke="#fbf5e3" stroke-width="3" stroke-dasharray="0.5 5.5" stroke-linecap="round"/>';
     }
     out += '<polygon points="' + poly(HEX_ANG, s) + '" fill="url(#g-sheen)" stroke="#4a3b27" stroke-opacity=".45" stroke-width="1.8" stroke-linejoin="round"/>';
-    out += token ? tokenDisc(token) : allowedSVG(tile);
+    out += token ? tokenDisc(token, 21, true) : allowedSVG(tile);
     return out;
   }
   function tileTitle(tile) {
@@ -1039,7 +1037,7 @@
     var layer = document.getElementById('fxVp'), p = hexToPixel(k), reduce = reduceMQ.matches;
     var root = svgEl('g', { transform: 'translate(' + p[0].toFixed(1) + ',' + p[1].toFixed(1) + ')', class: 'fx' });
     var actor = svgEl('g', {});
-    actor.innerHTML = tokenDisc(c);
+    actor.innerHTML = tokenDisc(c, 21, true);
     actor.style.transformOrigin = '0 0';
     root.appendChild(actor);
     layer.appendChild(root);
