@@ -79,11 +79,11 @@
     },
     // Christmas: every terrain is its own gift-wrap paper (design + colour family), so terrains stay distinguishable.
     xmas: {
-      veg: { fill: '#1f5a3a', ink: '#e3b84a', ink2: '#f6e7b4', motif: 'wrapDots' },       // green paper, gold polka dots
-      orchard: { fill: '#8e1f2b', ink: '#e3b84a', ink2: '#c9a13a', motif: 'wrapRibbon' }, // burgundy paper, gold ribbon bands
-      herb: { fill: '#d9444c', ink: '#fbf3e6', ink2: '#fbf3e6', motif: 'wrapStripes' },   // red paper, candy stripes
-      flower: { fill: '#e0a43f', ink: '#b8302f', ink2: '#1f5a3a', motif: 'wrapStars' },   // gold paper, red and green stars
-      pond: { fill: '#a9d3ea', ink: '#ffffff', ink2: '#e6f2fb', motif: 'wrapFlakes' }     // icy blue paper, white snowflakes
+      veg: { fill: '#2a5d41', ink: '#e3b84a', ink2: '#f6e7b4', motif: 'wrapDots', fade: .32 },       // deep green paper, faint gold dots
+      orchard: { fill: '#6e2230', ink: '#e3b84a', ink2: '#c9a13a', motif: 'wrapRibbon', fade: .3 }, // dark wine paper, faint gold ribbon
+      herb: { fill: '#d3646a', ink: '#fbf3e6', ink2: '#fbf3e6', motif: 'wrapStripes', fade: .3 },   // coral-red paper, faint stripes
+      flower: { fill: '#e6b95a', ink: '#b8302f', ink2: '#1f5a3a', motif: 'wrapStars', fade: .3 },   // gold paper, faint stars
+      pond: { fill: '#9ccbe6', ink: '#ffffff', ink2: '#e6f2fb', motif: 'wrapFlakes', fade: .5 }     // icy blue paper, faint snowflakes
     }
   };
   var GRAIN = 'assets/art/common/grain.webp'; // shared by both skins; a sub-folder, so skin path rewriting leaves it alone
@@ -204,7 +204,7 @@
     return '<pattern id="p-' + x + '-' + v + '" x="-50" y="-50" width="100" height="100" patternUnits="userSpaceOnUse"' +
       (v ? ' patternTransform="rotate(' + v * 90 + ')"' : '') + '>' +
       '<rect width="100" height="100" fill="' + st.fill + '"/>' +
-      '<g transform="translate(50,50)">' + MOTIFS[st.motif](st.ink, st.ink2) + '</g>' +
+      '<g transform="translate(50,50)"' + (st.fade ? ' opacity="' + st.fade + '"' : '') + '>' + MOTIFS[st.motif](st.ink, st.ink2) + '</g>' +
       '<image href="' + GRAIN + '" x="0" y="0" width="100" height="100" opacity=".55"/></pattern>';
   }
   // CSS for a small swatch of a terrain (score table, goals)
@@ -426,33 +426,44 @@
   // General confirm (✓ button, Enter, second tap): plants the ghost tile, or places the previewed token.
   function confirmPlace() {
     if (g.phase === 'placeTile' && ui.ghost) {
-      var tk = ui.ghost.k, before = HL.itemScores(g.board, g.variants);
+      // The tile's score effect is not revealed now: remember the turn-start state and show it
+      // together with the token's score once the token is placed.
+      var tk = ui.ghost.k, start = turnState();
       if (HL.placeTile(g, tk, ui.ghost.rot)) {
+        ui.turnStart = start;
         ui.ghost = null; afterAction();
         finishFx();
-        playDeltas(HL.itemDeltas(before, HL.itemScores(g.board, g.variants)), true);
       }
     }
     else if (g.phase === 'placeToken' && ui.tokPreview) {
       var k = ui.tokPreview, c = g.held.token, nat = g.nature;
       var d = ui.preview && ui.preview.k === k ? ui.preview.d : previewDelta(k, c);
-      var itemsBefore = HL.itemScores(g.board, g.variants);
+      var start = ui.turnStart || turnState(); ui.turnStart = null;
       ui.tokPreview = null;
       finishFx();
       ui.animK = k; // the real token stays hidden until the arrival animation is done
       if (!HL.placeToken(g, k)) ui.animK = null;
-      var others = ui.animK ? HL.itemDeltas(itemsBefore, HL.itemScores(g.board, g.variants), [k + ':token']) : [];
+      // One combined reveal: net creature+terrain change of the whole turn (tile + token) on the placed token,
+      // and token badges on other pieces whose score changed. Tile marginals are not shown (misleading when
+      // a tile merges or splits terrain groups).
+      var others = [], total = d;
+      if (ui.animK) {
+        others = HL.itemDeltas(start.items, HL.itemScores(g.board, g.variants), [k + ':token']).filter(function (x) { return x.kind === 'token'; });
+        total = pieceTotal() - start.total;
+      }
       afterAction();
-      if (ui.animK) playPlacement(k, c, d, g.nature > nat, others);
+      if (ui.animK) playPlacement(k, c, total, g.nature > nat, others);
     }
   }
+  function pieceTotal() { var r = HL.scoreBoard(g.board, g.nature, g.variants); return r.creatureTotal + r.terrainTotal; }
+  function turnState() { return { items: HL.itemScores(g.board, g.variants), total: pieceTotal() }; }
   // Undo the last tile placement (only possible until the turn ends and the next tiles are drawn).
   function doUndo() {
     if (!HL.canUndo(g)) return;
     finishFx(); hidePop();
     HL.undo(g);
     ui.evIdx = Math.min(ui.evIdx, g.events.length);
-    ui.ghost = null; ui.tokPreview = null; ui.preview = null; ui.animK = null;
+    ui.ghost = null; ui.tokPreview = null; ui.preview = null; ui.animK = null; ui.turnStart = null;
     afterAction();
   }
   function resetMode() { ui.mode = 'normal'; ui.free = { tile: null, token: null }; ui.wipe = {}; }
@@ -585,7 +596,7 @@
     else if (a === 'rotR') rotate(1);
     else if (a === 'place') confirmPlace();
     else if (a === 'undo') { HL.cancelSelection(g); ui.ghost = null; afterAction(); }
-    else if (a === 'discard') { HL.discardToken(g); afterAction(); }
+    else if (a === 'discard') { HL.discardToken(g); ui.turnStart = null; afterAction(); }
     else if (a === 'three') { HL.wipeThree(g); afterAction(); }
     else if (a === 'free') { resetMode(); ui.mode = 'free'; render(); }
     else if (a === 'wipe') { resetMode(); ui.mode = 'wipe'; render(); }
@@ -1517,6 +1528,7 @@
     ui.signingIn = false; ui.startSignInMsg = null;
     resetMode();
     hidePop();
+    ui.turnStart = null;
     ui.ghost = null; ui.tokPreview = null; ui.finalShown = false; ui.evIdx = 0; ui.startSeen = false;
     ui.mkt = 'deal'; ui.unwrap = null;
     render();
@@ -1644,12 +1656,6 @@
     document.addEventListener('keydown', function (e) {
       if (document.querySelector('dialog[open]')) return;
       var k = e.key.toLowerCase();
-      if (k === 'z' && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
-        var tg = e.target, tag = tg && tg.tagName;
-        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (tg && tg.isContentEditable)) return;
-        if (HL.canUndo(g)) { e.preventDefault(); doUndo(); }
-        return;
-      }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (k === 'q') rotate(-1);
       else if (k === 'e' || k === 'r') rotate(1);

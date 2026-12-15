@@ -687,6 +687,13 @@ function toPlaceToken(seed) {
   }
   throw new Error('no valid tile placement');
 }
+test('undo restores turn-start item scores (no stale tile effects)', function () {
+  var g = HL.newGame(7); HL.selectPair(g, 0, 0);
+  var before = JSON.stringify(HL.itemScores(g.board, g.variants));
+  HL.validTilePositions(g.board).filter(function (p) { return HL.placeTile(g, p, 0); });
+  assert.strictEqual(HL.undo(g), true);
+  assert.strictEqual(JSON.stringify(HL.itemScores(g.board, g.variants)), before);
+});
 test('undo restores board, hand, market and rng after tile placement', function () {
   var g = HL.newGame(7); HL.selectPair(g, 0, 0);
   var snap = JSON.stringify({ b: g.board, h: g.held, m: g.market, d: g.deck, bag: g.bag, n: g.nature, t: g.turn, p: g.phase });
