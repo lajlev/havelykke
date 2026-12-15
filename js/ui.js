@@ -243,7 +243,7 @@
   function tokenDisc(c, r, onTile) {
     r = r || 21;
     return '<g' + (onTile ? ' class="placed-token"' : '') + ' data-rule="' + c + '"><g><circle r="' + r +
-      '" fill="#fffaf0"' + (onTile ? ' fill-opacity=".5"' : '') + (onTile ? '' : ' stroke="' + CCOLOR[c] + '" stroke-width="' + (r / 6).toFixed(1) + '"') + '/></g>' +
+      '" fill="#fffaf0"' + (onTile ? ' fill-opacity=".5"' : '') + '/></g>' +
       emo(c, 0, 0, Math.round(r * 1.6)) + '</g>';
   }
   function tileSVG(tile, rot, token) {
@@ -415,7 +415,7 @@
       var el = e.target.closest && e.target.closest('[data-act]');
       if (!el) { if (ui.tokPreview) { ui.tokPreview = null; render(); } return; }
       var act = el.getAttribute('data-act'), k = el.getAttribute('data-k');
-      if (act === 'spot') { ui.ghost = { k: k, rot: ui.ghost ? ui.ghost.rot : 0 }; render(); restrictionHints(); }
+      if (act === 'spot') { var cr = ui.ghost ? ui.ghost.rot : 0; ui.ghost = { k: k, rot: g.phase === 'placeTile' && g.held && g.held.tile ? HL.bestRotation(g, g.held.tile, k, cr) : cr }; render(); restrictionHints(); }
       else if (act === 'ghost') { rotate(1); }
       else if (act === 'place') { if (g.phase === 'placeTile' && ui.ghost && !ghostBlocked()) confirmPlace(); }
       else if (act === 'token') {
@@ -614,8 +614,8 @@
 
   // ---------- panels ----------
   function btn(action, label, cls, disabled, title) {
-    // Christmas edition: every named action button is just a gift sack icon + its label (rotate buttons stay arrows)
-    if (skin === 'xmas' && cls !== 'icon') {
+    // Christmas edition: every named action button is just a gift sack icon + its label (rotate buttons stay arrows; the 3-alike swap, Place and Undo have no icon)
+    if (skin === 'xmas' && cls !== 'icon' && action !== 'three' && action !== 'place' && action !== 'undo') {
       label = seedIcon(22) + '<span>' + String(label).replace(/^<img[^>]*>\s*/, '').replace(/^🌀\s*/, '') + '</span>';
       cls = (cls || '') + ' gift-btn';
     }
@@ -634,7 +634,7 @@
         chooseH += btn('confirmWipe', t('confirm'), 'primary', !Object.keys(ui.wipe).length) + btn('cancelMode', t('cancel'), 'ghost-btn');
       } else {
         var three = HL.threeOfAKind(g);
-        if (three) chooseH += btn('three', '🌀 ' + t('wipeThree'), 'warn');
+        if (three) chooseH += btn('three', t('wipeThree'), 'warn');
         chooseH += btn('free', seedIcon(20) + ' ' + t('natureFree'), 'seed', g.nature < 1) + btn('wipe', seedIcon(20) + ' ' + t('natureWipe'), 'seed', g.nature < 1);
       }
     } else if (g.phase === 'placeTile') {

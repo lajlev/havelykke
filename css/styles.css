@@ -192,7 +192,7 @@ body.placing .inhand, body.ended .inhand { display: flex; animation: pop-in .22s
 
 /* ---------- board elements ---------- */
 .spot { cursor: pointer; }
-.spot polygon { fill: var(--spot-fill); stroke: var(--spot-stroke); stroke-width: 3; stroke-dasharray: 6 5; animation: breathe 1.8s ease-in-out infinite; }
+.spot polygon { fill: var(--spot-fill); stroke: var(--spot-stroke); stroke-width: 3; stroke-dasharray: 6 5; }
 .spot text { fill: var(--spot-stroke); font-size: 26px; font-weight: 800; pointer-events: none; }
 .spot:hover polygon { fill: var(--spot-fill-hi); }
 .ghost { cursor: pointer; opacity: .93; animation: bob 1.6s ease-in-out infinite; }
@@ -221,7 +221,6 @@ body.placing .inhand, body.ended .inhand { display: flex; animation: pop-in .22s
 .tap-pill rect { fill: var(--green); stroke: #fff8e6; stroke-width: 1.5; }
 .tap-pill text { fill: #fff8e6; font-family: var(--font-body); font-size: 11px; font-weight: 800; }
 @keyframes tokpulse { 50% { opacity: .55; transform: scale(1.08); } }
-@keyframes breathe { 50% { fill: rgba(255,250,225,.45); } }
 @keyframes bob { 50% { opacity: .78; } }
 @keyframes spin { to { transform: rotate(360deg); } }
 
@@ -379,7 +378,7 @@ table.score .sec th, table.score .sec td { text-align: left; font-size: 11.5px; 
 table.score .pts { text-align: right; font-weight: 800; width: 36px; font-variant-numeric: tabular-nums; }
 table.score .seedrow td { padding-top: 9px; border-top: 1px dashed var(--line); }
 table.score .tot td { border-top: 2px solid var(--green); font-size: 17px; font-weight: 800; padding-top: 6px; color: var(--green); }
-.dot { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--c); background: #fffaf0; vertical-align: middle; }
+.dot { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #fffaf0; vertical-align: middle; }
 .dot .ico { vertical-align: 0; }
 .sw { display: inline-block; width: 22px; height: 22px; border-radius: 6px; background-size: 180%; background-position: center; vertical-align: middle; margin: 0 3px; box-shadow: inset 0 0 0 1.5px rgba(60,40,20,.3); }
 .seedrow .ico { margin: 0 4px 0 3px; }
@@ -402,7 +401,7 @@ table.score .tot td { border-top: 2px solid var(--green); font-size: 17px; font-
 .rcard { border: 2px solid var(--c); border-radius: 14px; padding: 10px 12px; background: #fff; min-width: 0; }
 .rcard p { margin: 6px 0; font-size: 13.5px; }
 .rhead { display: flex; gap: 8px; align-items: center; }
-.rhead .big { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--paper); box-shadow: inset 0 0 0 2px var(--c); }
+.rhead .big { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--paper); }
 .ptable { font-size: 12px; }
 .pt-lbl { font-weight: 700; color: var(--ink-soft); margin-bottom: 4px; }
 .pt-lbl span + span::before { content: ' → '; }
@@ -431,7 +430,7 @@ table.score .tot td { border-top: 2px solid var(--green); font-size: 17px; font-
 .scard { border: 2px solid var(--c); border-radius: 14px; padding: 10px 12px; background: #fff; min-width: 0; }
 .scard p { margin: 6px 0; font-size: 13.5px; }
 .scard-head { display: flex; gap: 10px; align-items: center; }
-.scard-head .big, .rhead .big { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--paper); box-shadow: inset 0 0 0 2px var(--c); }
+.scard-head .big, .rhead .big { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--paper); }
 .big-btn { font-size: 17px; padding: 11px 28px; }
 /* full rules: all four variants per creature */
 .variant { border-top: 1px dashed var(--line); padding: 8px 6px 6px; margin: 6px -6px 0; border-radius: 10px; }
@@ -614,3 +613,29 @@ table.score .tot td { border-top: 2px solid var(--green); font-size: 17px; font-
   border-radius: 0.75rem;
 }
 
+
+/* Christmas garland along the top of the frame (xmas skin only) */
+.xmas-garland { display: none; }
+:root[data-theme-skin="xmas"] .xmas-garland {
+  display: block; position: absolute; left: 0; right: 0; top: 0; height: 84px; z-index: 4; pointer-events: none;
+  background: url("../assets/art/xmas/garland.svg") 0 0 / 240px 84px repeat-x;
+  filter: drop-shadow(0 2px 2px rgba(0,0,0,.35));
+}
+:root[data-theme-skin="xmas"] .xmas-garland::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(circle at 30px 30px, rgba(255,255,255,.9) 0 2px, transparent 5px),
+    radial-gradient(circle at 80px 70px, rgba(255,240,170,.95) 0 2px, transparent 6px),
+    radial-gradient(circle at 160px 80px, rgba(255,240,170,.95) 0 2px, transparent 6px),
+    radial-gradient(circle at 212px 30px, rgba(255,255,255,.9) 0 2px, transparent 5px);
+  background-size: 240px 84px; background-repeat: repeat-x;
+  animation: xmas-twinkle 3.2s ease-in-out infinite;
+}
+@keyframes xmas-twinkle { 0%, 100% { opacity: .1; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme-skin="xmas"] .xmas-garland::after { animation: none; opacity: .4; }
+}
+@media (max-width: 640px) {
+  :root[data-theme-skin="xmas"] .xmas-garland { height: 56px; background-size: 160px 56px; }
+  :root[data-theme-skin="xmas"] .xmas-garland::after { background-size: 160px 56px; opacity: .6; }
+}

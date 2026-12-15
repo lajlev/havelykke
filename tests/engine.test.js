@@ -54,6 +54,26 @@ test('tile edges and rotation', function () {
 });
 
 console.log('Placement validation');
+test('bestRotation matches neighbouring edges, keeps current on ties and single terrains', function () {
+  // neighbours: east (1,0) is pond, south-east... DIRS[5]=(0,1) is veg; tile at 0,0 needs edge0=pond, edge5=veg
+  var g = { board: board([[1, 0, ['pond']], [0, 1, ['veg']]]), scenario: null };
+  var tile = { terrains: ['veg', 'pond'] };
+  var r = HL.bestRotation(g, tile, '0,0', 0);
+  var e = HL.tileEdges(tile, r);
+  assert.strictEqual(e[0], 'pond'); assert.strictEqual(e[5], 'veg');
+  assert.strictEqual(HL.bestRotation(g, tile, '0,0', r), r);
+  assert.strictEqual(HL.bestRotation(g, { terrains: ['herb'] }, '0,0', 3), 3);
+  // no neighbours matching anything: all rotations tie, keep current
+  var g2 = { board: board([[1, 0, ['herb']]]), scenario: null };
+  assert.strictEqual(HL.bestRotation(g2, tile, '0,0', 4), 4);
+  // tie between rotations with equal matches keeps current
+  var g3 = { board: board([[1, 0, ['pond']]]), scenario: null };
+  var cur = 5; // edges[0] of rot 5 is pond? check match then ensure stable
+  var rr = HL.bestRotation(g3, tile, '0,0', cur);
+  assert.strictEqual(HL.tileEdges(tile, rr)[0], 'pond');
+  assert.strictEqual(HL.bestRotation(g3, tile, '0,0', rr), rr);
+});
+
 test('tile must be on an empty space next to the garden', function () {
   var b = board([[0, 0], [1, 0]]);
   assert.strictEqual(HL.isValidTilePos(b, K(0, 0)), false, 'occupied');

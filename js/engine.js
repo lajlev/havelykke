@@ -857,6 +857,33 @@
     }
     return null;
   }
+  // Rotation (0-5) that matches the most neighbouring edges when the tile goes on spot k. Ties keep the
+  // current rotation (cur), else the smallest rotation distance (clockwise first). Rotations that break a
+  // scenario restriction are skipped (unless waived). Single-terrain tiles always keep cur.
+  function bestRotation(g, tile, k, cur) {
+    cur = ((cur || 0) % 6 + 6) % 6;
+    if (!tile || tile.terrains.length < 2) return cur;
+    var p = parseKey(k), waived = tileRestrictionWaived(g, tile);
+    function matches(rot) {
+      var e = tileEdges(tile, rot), n = 0;
+      for (var i = 0; i < 6; i++) {
+        var nb = g.board[key(p[0] + DIRS[i][0], p[1] + DIRS[i][1])];
+        if (nb && tileEdges(nb.tile, nb.rot)[(i + 3) % 6] === e[i]) n++;
+      }
+      return n;
+    }
+    var best = cur, bestN = matches(cur), bestD = 0;
+    for (var d = 1; d <= 3; d++) {
+      [d, -d].forEach(function (off) {
+        if (d === 3 && off === -3) return;
+        var r = (cur + off + 6) % 6;
+        if (!waived && tileRestriction(g, k, tile, r)) return;
+        var n = matches(r);
+        if (n > bestN || (n === bestN && d < bestD)) { best = r; bestN = n; bestD = d; }
+      });
+    }
+    return best;
+  }
   function tileFitsSomewhere(g, k, tile) { for (var r = 0; r < 6; r++) if (!tileRestriction(g, k, tile, r)) return true; return false; }
   // If a tile can't go anywhere without breaking a "can't touch" rule, the rule is waived for that tile
   // (so the game can never get stuck).
@@ -967,7 +994,7 @@
     soloRefill: soloRefill, components: components,
     scoreHedgehog: scoreHedgehog, scoreBee: scoreBee, scoreFrog: scoreFrog, scoreRobin: scoreRobin, scoreButterfly: scoreButterfly,
     SCENARIOS: SCENARIOS, CALENDAR: CALENDAR, calendarUnlocked: calendarUnlocked, calendarToday: calendarToday, scenarioById: scenarioById, tokenRestriction: tokenRestriction, tokenTargets: tokenTargets,
-    tileRestriction: tileRestriction, tileRestrictionWaived: tileRestrictionWaived, tilePositions: tilePositions,
+    tileRestriction: tileRestriction, bestRotation: bestRotation, tileRestrictionWaived: tileRestrictionWaived, tilePositions: tilePositions,
     fullScoreCount: fullScoreCount, goalProgress: goalProgress, scenarioResult: scenarioResult,
     VARIANTS: VARIANTS, LETTERS: LETTERS, drawVariants: drawVariants, defaultVariants: defaultVariants,
     bestPartition: bestPartition, isBeeShape: isBeeShape, ringCentres: ringCentres, frogRuns: frogRuns, sightPairs: sightPairs,

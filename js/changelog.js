@@ -4,15 +4,41 @@
 
   var CHANGELOG = [
     {
+      version: '1.9.15', date: '2026-12-15',
+      items: {
+        da: ['En guirlande hænger langs toppen af rammen i julen.'],
+        en: ['A garland hangs along the top of the frame in the Christmas edition.']
+      }
+    },
+    {
+      version: '1.9.14', date: '2026-12-15',
+      items: {
+        da: [
+          'Knapperne «Placér flise» og «Fortryd» har ikke længere en gavesæk i julen.',
+          'Julens «3 ens»-knap har ikke længere en gavesæk og hedder nu «3 ens – Skift alle brikker».',
+          'Mulige felter til fliser pulserer ikke længere.',
+          'Når du vælger en plads til en flise med to terræner, drejes den automatisk, så den passer bedst muligt til nabofliserne. Du kan stadig dreje den bagefter.'
+        ],
+        en: [
+          'The “Place tile” and “Undo” buttons no longer have a gift sack in the Christmas edition.',
+          'The Christmas “3 alike” button no longer has a gift sack and now reads “3 alike – Swap all tokens”.',
+          'Possible tile spots no longer pulse.',
+          'When you pick a spot for a two-terrain tile, it now turns automatically to match its neighbouring tiles as well as possible. You can still rotate it afterwards.'
+        ]
+      }
+    },
+    {
       version: '1.9.13', date: '2026-12-15',
       items: {
         da: [
           'Større markører for, hvilke væsner der kan placeres på en flise.',
-          'Gavesæk-knapperne i julen hedder nu bare «Frit valg» og «Skift brikker».'
+          'Gavesæk-knapperne i julen hedder nu bare «Frit valg» og «Skift brikker».',
+          'Brikkerne har ikke længere nogen kant, hverken i planteskolen, på brættet eller i reglerne og pointoversigten.'
         ],
         en: [
           'Larger markers for which creatures can be placed on a tile.',
-          'The Christmas gift sack buttons are now simply labelled “Free pick” and “Swap tokens”.'
+          'The Christmas gift sack buttons are now simply labelled “Free pick” and “Swap tokens”.',
+          'Tokens no longer have any border, in the market, on the board, or in the rules and score overview.'
         ]
       }
     },
