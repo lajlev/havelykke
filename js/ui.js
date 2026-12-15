@@ -217,8 +217,8 @@
     HL.TERRAINS.forEach(function (x) { for (var v = 0; v < 4; v++) d += terrainPattern(x, v); });
     return d +
       '<radialGradient id="g-sheen" cx="35%" cy="25%" r="80%"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#3a2a14" stop-opacity=".18"/></radialGradient>' +
-      '<filter id="f-shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2" stdDeviation="1.8" flood-color="#2e2414" flood-opacity=".3"/></filter>' +
-      '<filter id="f-lift" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="1.2" stdDeviation="1" flood-color="#2e2414" flood-opacity=".35"/></filter>' +
+      '<filter id="f-shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="1.5" dy="2" stdDeviation="0" flood-color="#2e2414" flood-opacity=".28"/></filter>' +
+      '<filter id="f-lift" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="1.5" dy="2" stdDeviation="0" flood-color="#2e2414" flood-opacity=".28"/></filter>' +
       '</defs>';
   }
   function variant(tile) { var n = 0, s = String(tile.id); for (var i = 0; i < s.length; i++) n = (n * 31 + s.charCodeAt(i)) | 0; return Math.abs(n) % 4; }
@@ -232,7 +232,7 @@
   function allowedSVG(tile) {
     var n = tile.creatures.length;
     var pos = n === 1 ? [[0, 0]] : n === 2 ? [[-16, 0], [16, 0]] : [[-16, -9], [16, -9], [0, 19]];
-    var s = tile.keystone ? '<circle r="20" fill="none" stroke="#f6cf5a" stroke-width="3" stroke-dasharray="4 3"/>' : '';
+    var s = '';
     tile.creatures.forEach(function (c, i) {
       var x = pos[i][0], y = pos[i][1];
       s += '<g class="token-indicator" data-rule="' + c + '"><circle cx="' + x + '" cy="' + y +
@@ -240,8 +240,8 @@
         emo(c, x, y, 24) + '</g>';
     });
     if (tile.keystone) {
-      s += '<circle cx="21" cy="-21" r="12" fill="#fffaf0" stroke="#e07a8a" stroke-width="2" filter="url(#f-lift)"/>' +
-        '<image class="emo" href="' + ART + 'icon_heart.webp" x="11" y="-31" width="20" height="20"/>';
+      s += '<g transform="translate(21 -21) scale(.7) translate(-21 21)"><circle cx="21" cy="-21" r="12" fill="#fffaf0" stroke="#e07a8a" stroke-width="2" filter="url(#f-lift)"/>' +
+        '<image class="emo" href="' + ART + 'icon_heart.webp" x="11" y="-31" width="20" height="20"/></g>';
     }
     return s;
   }
@@ -259,9 +259,6 @@
       var b = -60 * rot;
       out += '<polygon points="' + poly([b + 30, b - 30, b - 90, b - 150], s) + '" fill="url(#p-' + tile.terrains[0] + v + '"/>';
       out += '<polygon points="' + poly([b - 150, b - 210, b - 270, b + 30], s) + '" fill="url(#p-' + tile.terrains[1] + v + '"/>';
-      var p1 = pt(b + 30, s), p2 = pt(b - 150, s);
-      out += '<line x1="' + p1[0].toFixed(1) + '" y1="' + p1[1].toFixed(1) + '" x2="' + p2[0].toFixed(1) + '" y2="' + p2[1].toFixed(1) +
-        '" stroke="#fbf5e3" stroke-width="3" stroke-dasharray="0.5 5.5" stroke-linecap="round"/>';
     }
     out += '<polygon points="' + poly(HEX_ANG, s) + '" fill="url(#g-sheen)" stroke="#4a3b27" stroke-opacity=".45" stroke-width="1.8" stroke-linejoin="round"/>';
     out += token ? tokenDisc(token, 21, true) : allowedSVG(tile);

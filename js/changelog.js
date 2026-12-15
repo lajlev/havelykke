@@ -4,6 +4,19 @@
 
   var CHANGELOG = [
     {
+      version: '1.9.1', date: '2026-12-15',
+      items: {
+        da: [
+          'Pænere brikker på brættet: ens, flad skygge under alle brikker, mindre hjerte-mærke og ingen stiplet ring på hjertefliser.',
+          'De stiplede hvide skillelinjer mellem terræntyper på fliserne er fjernet.'
+        ],
+        en: [
+          'Cleaner tokens on the board: a flat, even shadow under every token, a smaller heart badge and no dotted ring on heart tiles.',
+          'The dotted white divider lines between terrain types on tiles are gone.'
+        ]
+      }
+    },
+    {
       version: '1.9.0', date: '2026-12-15',
       items: {
         da: [
