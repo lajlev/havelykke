@@ -216,9 +216,9 @@
     // Each terrain pattern covers one hex (100x100 around the tile centre). Four 90° variants give the board some variety.
     HL.TERRAINS.forEach(function (x) { for (var v = 0; v < 4; v++) d += terrainPattern(x, v); });
     return d +
-      '<radialGradient id="g-sheen" cx="35%" cy="25%" r="80%"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#3a2a14" stop-opacity=".18"/></radialGradient>' +
-      '<filter id="f-shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="1.5" dy="2" stdDeviation="0" flood-color="#2e2414" flood-opacity=".28"/></filter>' +
-      '<filter id="f-lift" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="1.5" dy="2" stdDeviation="0" flood-color="#2e2414" flood-opacity=".28"/></filter>' +
+      '<radialGradient id="g-sheen" cx="28%" cy="24%" r="85%"><stop offset="0" stop-color="#fff" stop-opacity=".26"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#3a2a14" stop-opacity=".18"/></radialGradient>' +
+      '<filter id="f-shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="2" dy="2.8" stdDeviation="0" flood-color="#2e2414" flood-opacity=".4"/></filter>' +
+      '<filter id="f-lift" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="2" dy="2.8" stdDeviation="0" flood-color="#2e2414" flood-opacity=".4"/></filter>' +
       '</defs>';
   }
   function variant(tile) { var n = 0, s = String(tile.id); for (var i = 0; i < s.length; i++) n = (n * 31 + s.charCodeAt(i)) | 0; return Math.abs(n) % 4; }

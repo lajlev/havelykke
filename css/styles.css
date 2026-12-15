@@ -187,7 +187,7 @@ body.placing .inhand, body.ended .inhand { display: flex; animation: pop-in .22s
 .held .mtok { width: 44px; height: 44px; }
 
 /* ---------- board elements ---------- */
-.tile { filter: drop-shadow(0 2px 1.5px rgba(46,36,20,.35)); }
+.tile, .ghost, svg.mini { filter: drop-shadow(2px 2.8px 0 rgba(46,36,20,.4)); }
 .spot { cursor: pointer; }
 .spot polygon { fill: var(--spot-fill); stroke: var(--spot-stroke); stroke-width: 3; stroke-dasharray: 6 5; animation: breathe 1.8s ease-in-out infinite; }
 .spot text { fill: var(--spot-stroke); font-size: 26px; font-weight: 800; pointer-events: none; }

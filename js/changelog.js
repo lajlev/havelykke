@@ -4,6 +4,19 @@
 
   var CHANGELOG = [
     {
+      version: '1.9.2', date: '2026-12-15',
+      items: {
+        da: [
+          'Tydeligere, flad skygge under brikkerne.',
+          'Fliserne har nu samme flade skygge og lys fra øverste venstre hjørne, så fliser og brikker ser ud til at have samme lyskilde.'
+        ],
+        en: [
+          'A clearer, flat shadow under the tokens.',
+          'Tiles now share the same flat shadow and light from the top-left corner, so tiles and tokens look lit by one light source.'
+        ]
+      }
+    },
+    {
       version: '1.9.1', date: '2026-12-15',
       items: {
         da: [
