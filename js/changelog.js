@@ -4,15 +4,144 @@
 
   var CHANGELOG = [
     {
+      version: '1.9.13', date: '2026-12-15',
+      items: {
+        da: [
+          'Større markører for, hvilke væsner der kan placeres på en flise.',
+          'Gavesæk-knapperne i julen hedder nu bare «Frit valg» og «Skift brikker».'
+        ],
+        en: [
+          'Larger markers for which creatures can be placed on a tile.',
+          'The Christmas gift sack buttons are now simply labelled “Free pick” and “Swap tokens”.'
+        ]
+      }
+    },
+    {
+      version: '1.9.12', date: '2026-12-15',
+      items: {
+        da: [
+          'Hjerte- og stjernemærket er væk fra fliserne. Når du lægger en hjerte- eller stjernebrik, vises en frøpose (gavesæk i juleudgaven) i stedet ved siden af point-animationen.'
+        ],
+        en: [
+          'The heart and star badge is gone from the tiles. When you place a heart or star tile, a seed packet (gift sack in the Christmas edition) now shows next to the points animation instead.'
+        ]
+      }
+    },
+    {
+      version: '1.9.11', date: '2026-12-15',
+      items: {
+        da: [
+          'I juleudgaven viser knapperne i bunden nu en gavesæk og navnet på handlingen – intet andet.'
+        ],
+        en: [
+          'In the Christmas edition the action buttons now show a gift sack and the name of the action, nothing more.'
+        ]
+      }
+    },
+    {
+      version: '1.9.10', date: '2026-12-15',
+      items: {
+        da: [
+          'Nye fliser og dyr afspiller ikke længere udpakningsanimationen.',
+          'Boksene omkring fliserne og dyrene i planteskolen er væk.'
+        ],
+        en: [
+          'New tiles and tokens no longer play the unwrap animation.',
+          'The boxes around the market tiles and tokens are gone.'
+        ]
+      }
+    },
+    {
+      version: '1.9.9', date: '2026-12-15',
+      items: {
+        da: [
+          'Når du peger på en boks i planteskolen, løfter både flisen og dyret sig en anelse med en stor, blød skygge, og de bliver lidt større.'
+        ],
+        en: [
+          'When you hover a box in the nursery, both the tile and the token rise slightly with a big, soft shadow and grow a little larger.'
+        ]
+      }
+    },
+    {
+      version: '1.9.8', date: '2026-12-15',
+      items: {
+        da: [
+          'Fliser og dyr i planteskolen har ikke længere skygge i hvile; de får en flad skygge, når du peger på dem. Øvrige hover-effekter (løft og farveskift) er fjernet.'
+        ],
+        en: [
+          'Tiles and tokens in the nursery no longer have a shadow at rest; they get a flat shadow when you hover them. The other hover effects (lift and colour change) are removed.'
+        ]
+      }
+    },
+    {
+      version: '1.9.7', date: '2026-12-15',
+      items: {
+        da: [
+          'Tydeligere forskel på placerede brikker og de dyr, der kan placeres: placerede brikker er flade skiver med en neutral lys kant, mens mulighederne på fliserne er lidt mindre og helt uden kant, så de kan ses som pladser, der kan besættes.'
+        ],
+        en: [
+          'Clearer difference between placed tokens and the creatures that can be placed: placed tokens are flat discs with a neutral light ring, while the options on tiles are slightly smaller and have no border at all, so they read as slots that can be filled.'
+        ]
+      }
+    },
+    {
+      version: '1.9.6', date: '2026-12-15',
+      items: {
+        da: [
+          'Ny rund flueben-knap på den flise, du er ved at placere: tryk på den for at plante flisen direkte på banen, uden at gå ned til knappen i bunden.'
+        ],
+        en: [
+          'New round check-mark button on the tile you are positioning: tap it to place the tile right on the board, without going down to the bottom button.'
+        ]
+      }
+    },
+    {
+      version: '1.9.5', date: '2026-12-15',
+      items: {
+        da: [
+          'Brikker på banen har ikke længere en farvet kant, men en tynd, neutral kant, så der er mere hvidt og motiverne står tydeligere.',
+          'Alle brikker og indikatorer på fliserne har nu den samme pæne, indtrykkede skygge uden en hård skygge udenfor.'
+        ],
+        en: [
+          'Tokens on the board no longer have a coloured ring but a thin, neutral one, giving more whitespace and letting the artwork stand out.',
+          'All tokens and indicators on tiles now share the same refined pressed-in shadow, with no hard outer shadow.'
+        ]
+      }
+    },
+    {
+      version: '1.9.4', date: '2026-12-15',
+      items: {
+        da: [
+          'Brikker på banen ser nu ud til at være trykket ind i flisen, med en indre skygge øverst til venstre og en let lys kant nederst til højre i stedet for en skygge udenfor.'
+        ],
+        en: [
+          'Tokens on the board now look pressed into the tile, with an inner shadow at the top-left and a subtle light rim at the bottom-right instead of an outer shadow.'
+        ]
+      }
+    },
+    {
+      version: '1.9.3', date: '2026-12-15',
+      items: {
+        da: [
+          'Fliserne ligger nu helt tæt op ad hinanden uden mellemrum.',
+          'Fliserne har ikke længere en mørk kant, kun en svag, mørkere kant af selve baggrunden.'
+        ],
+        en: [
+          'Tiles now sit flush against each other with no gaps.',
+          'Tiles no longer have a dark outline, only a subtle, slightly darker edge of their own background.'
+        ]
+      }
+    },
+    {
       version: '1.9.2', date: '2026-12-15',
       items: {
         da: [
           'Tydeligere, flad skygge under brikkerne.',
-          'Fliserne har nu samme flade skygge og lys fra øverste venstre hjørne, så fliser og brikker ser ud til at have samme lyskilde.'
+          'Fliserne har ikke længere skygge, og lyset kommer fra øverste venstre hjørne, så fliser og brikker ser ud til at have samme lyskilde.'
         ],
         en: [
           'A clearer, flat shadow under the tokens.',
-          'Tiles now share the same flat shadow and light from the top-left corner, so tiles and tokens look lit by one light source.'
+          'Tiles no longer have a shadow, and the light comes from the top-left corner, so tiles and tokens look lit by one light source.'
         ]
       }
     },

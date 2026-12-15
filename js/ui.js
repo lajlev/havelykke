@@ -217,8 +217,6 @@
     HL.TERRAINS.forEach(function (x) { for (var v = 0; v < 4; v++) d += terrainPattern(x, v); });
     return d +
       '<radialGradient id="g-sheen" cx="28%" cy="24%" r="85%"><stop offset="0" stop-color="#fff" stop-opacity=".26"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#3a2a14" stop-opacity=".18"/></radialGradient>' +
-      '<filter id="f-shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="2" dy="2.8" stdDeviation="0" flood-color="#2e2414" flood-opacity=".4"/></filter>' +
-      '<filter id="f-lift" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="2" dy="2.8" stdDeviation="0" flood-color="#2e2414" flood-opacity=".4"/></filter>' +
       '</defs>';
   }
   function variant(tile) { var n = 0, s = String(tile.id); for (var i = 0; i < s.length; i++) n = (n * 31 + s.charCodeAt(i)) | 0; return Math.abs(n) % 4; }
@@ -231,28 +229,25 @@
   }
   function allowedSVG(tile) {
     var n = tile.creatures.length;
-    var pos = n === 1 ? [[0, 0]] : n === 2 ? [[-16, 0], [16, 0]] : [[-16, -9], [16, -9], [0, 19]];
+    var pos = n === 1 ? [[0, 0]] : n === 2 ? [[-20, 0], [20, 0]] : [[-20, -12], [20, -12], [0, 22]];
     var s = '';
     tile.creatures.forEach(function (c, i) {
       var x = pos[i][0], y = pos[i][1];
       s += '<g class="token-indicator" data-rule="' + c + '"><circle cx="' + x + '" cy="' + y +
-        '" r="14" fill="#fffaf0" stroke="' + CCOLOR[c] + '" stroke-width="2.5" filter="url(#f-lift)"/>' +
-        emo(c, x, y, 24) + '</g>';
+        '" r="17.5" fill="#fffaf0"/>' +
+        emo(c, x, y, 30) + '</g>';
     });
-    if (tile.keystone) {
-      s += '<g transform="translate(21 -21) scale(.7) translate(-21 21)"><circle cx="21" cy="-21" r="12" fill="#fffaf0" stroke="#e07a8a" stroke-width="2" filter="url(#f-lift)"/>' +
-        '<image class="emo" href="' + ART + 'icon_heart.webp" x="11" y="-31" width="20" height="20"/></g>';
-    }
     return s;
   }
-  function tokenDisc(c, r, placed) {
+  // onTile: flat neutral-ringed disc, no filter and no drop shadow (placed, preview and animated tokens); otherwise the market token keeps its coloured ring; its flat shadow is hover-only (CSS).
+  function tokenDisc(c, r, onTile) {
     r = r || 21;
-    return '<g' + (placed ? ' class="placed-token"' : '') + ' data-rule="' + c + '"><g filter="url(#f-shadow)"><circle r="' + r +
-      '" fill="#fffaf0" stroke="' + CCOLOR[c] + '" stroke-width="' + (placed ? 5 : (r / 6).toFixed(1)) + '"/></g>' +
+    return '<g' + (onTile ? ' class="placed-token"' : '') + ' data-rule="' + c + '"><g><circle r="' + r +
+      '" fill="#fffaf0"' + (onTile ? ' fill-opacity=".5"' : '') + (onTile ? '' : ' stroke="' + CCOLOR[c] + '" stroke-width="' + (r / 6).toFixed(1) + '"') + '/></g>' +
       emo(c, 0, 0, Math.round(r * 1.6)) + '</g>';
   }
   function tileSVG(tile, rot, token) {
-    var s = SIZE - 1.5, out = '', v = '-' + variant(tile) + ')';
+    var s = SIZE, out = '', v = '-' + variant(tile) + ')';
     if (tile.terrains.length === 1) {
       out += '<polygon points="' + poly(HEX_ANG, s) + '" fill="url(#p-' + tile.terrains[0] + v + '"/>';
     } else {
@@ -260,7 +255,7 @@
       out += '<polygon points="' + poly([b + 30, b - 30, b - 90, b - 150], s) + '" fill="url(#p-' + tile.terrains[0] + v + '"/>';
       out += '<polygon points="' + poly([b - 150, b - 210, b - 270, b + 30], s) + '" fill="url(#p-' + tile.terrains[1] + v + '"/>';
     }
-    out += '<polygon points="' + poly(HEX_ANG, s) + '" fill="url(#g-sheen)" stroke="#4a3b27" stroke-opacity=".45" stroke-width="1.8" stroke-linejoin="round"/>';
+    out += '<polygon points="' + poly(HEX_ANG, s) + '" fill="url(#g-sheen)" stroke="#000" stroke-opacity=".15" stroke-width="1" stroke-linejoin="round"/>';
     out += token ? tokenDisc(token, 21, true) : allowedSVG(tile);
     return out;
   }
@@ -296,7 +291,12 @@
       if (ui.ghost) {
         var gp = hexToPixel(ui.ghost.k);
         h += '<g class="ghost" data-act="ghost" data-k="' + ui.ghost.k + '" transform="translate(' + gp[0].toFixed(1) + ',' + gp[1].toFixed(1) + ')">' +
-          tileSVG(g.held.tile, ui.ghost.rot, null) + '<polygon class="ghost-ring' + (ghostBlocked() ? ' blocked' : '') + '" points="' + poly(HEX_ANG, SIZE - 1) + '"/></g>';
+          tileSVG(g.held.tile, ui.ghost.rot, null) + '<polygon class="ghost-ring' + (ghostBlocked() ? ' blocked' : '') + '" points="' + poly(HEX_ANG, SIZE - 2) + '"/></g>';
+        // floating "plant tile" button on the ghost's upper-right edge (counter-scaled in applyView so it stays tappable)
+        var gb = ghostBlocked(), pl = t('placeBtn');
+        h += '<g class="ghost-place' + (gb ? ' disabled' : '') + '" data-act="place" data-gx="' + (gp[0] + 38).toFixed(1) + '" data-gy="' + (gp[1] - 30).toFixed(1) + '" role="button" aria-label="' + esc(pl) + '"' + (gb ? ' aria-disabled="true"' : '') + '>' +
+          '<title>' + esc(pl) + '</title><g class="gp-pop"><circle class="gp-hit" r="22"/><circle class="gp-disc" r="16"/>' +
+          '<path d="M-6.5 0.5l4.5 4.5L7 -4.5" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g></g>';
       }
     }
     if (g.phase === 'placeToken' && g.held.token) {
@@ -307,7 +307,7 @@
           // first tap: semi-transparent preview token; a second tap on the same tile confirms
           var lbl = t('tapAgain'), w = Math.round(lbl.length * 6.4 + 18);
           prev = '<g class="target previewing" data-act="token" data-k="' + k + '"' + tr + '>' +
-            '<polygon points="' + poly(HEX_ANG, SIZE - 3) + '"/><g class="tok-preview">' + tokenDisc(g.held.token, 23) + '</g>' +
+            '<polygon points="' + poly(HEX_ANG, SIZE - 3) + '"/><g class="tok-preview">' + tokenDisc(g.held.token, 23, true) + '</g>' +
             '<g class="tap-pill" transform="translate(0,' + (SIZE - 4) + ')"><rect x="' + (-w / 2) + '" y="-11" width="' + w + '" height="22" rx="11"/>' +
             '<text text-anchor="middle" dominant-baseline="central" y="0.5">' + esc(lbl) + '</text></g>' + deltaBadge() + '</g>';
           return;
@@ -327,6 +327,12 @@
     if (vp) vp.setAttribute('transform', tf);
     var fv = document.getElementById('fxVp');
     if (fv) fv.setAttribute('transform', tf);
+    var gp = document.querySelector('#board .ghost-place');
+    if (gp) {
+      // keep the button a constant on-screen size (about 38px) whatever the zoom
+      var bs = Math.max(0.8, Math.min(1.6, 1 / ui.view.s));
+      gp.setAttribute('transform', 'translate(' + gp.getAttribute('data-gx') + ',' + gp.getAttribute('data-gy') + ') scale(' + bs.toFixed(3) + ')');
+    }
   }
   function fitView(animate) {
     var svg = $('#board'), r = svg.getBoundingClientRect();
@@ -411,6 +417,7 @@
       var act = el.getAttribute('data-act'), k = el.getAttribute('data-k');
       if (act === 'spot') { ui.ghost = { k: k, rot: ui.ghost ? ui.ghost.rot : 0 }; render(); restrictionHints(); }
       else if (act === 'ghost') { rotate(1); }
+      else if (act === 'place') { if (g.phase === 'placeTile' && ui.ghost && !ghostBlocked()) confirmPlace(); }
       else if (act === 'token') {
         if (ui.tokPreview === k) confirmPlace();
         else { ui.tokPreview = k; render(); }
@@ -607,6 +614,11 @@
 
   // ---------- panels ----------
   function btn(action, label, cls, disabled, title) {
+    // Christmas edition: every named action button is just a gift sack icon + its label (rotate buttons stay arrows)
+    if (skin === 'xmas' && cls !== 'icon') {
+      label = seedIcon(22) + '<span>' + String(label).replace(/^<img[^>]*>\s*/, '').replace(/^🌀\s*/, '') + '</span>';
+      cls = (cls || '') + ' gift-btn';
+    }
     return '<button class="btn ' + (cls || '') + '" data-action="' + action + '"' + (title ? ' title="' + esc(title) + '" aria-label="' + esc(title) + '"' : '') + (disabled ? ' disabled' : '') + '>' + label + '</button>';
   }
   // The "in hand" panel floats on the board while placing (no instruction text, just pieces and buttons).
@@ -652,37 +664,8 @@
     $('#actions').setAttribute('aria-label', t('held'));
     $('#sheetActions').innerHTML = g.phase === 'choose' ? (modeHint ? '<p class="mode-hint">' + modeHint + '</p>' : '') + '<div class="btns">' + chooseH + '</div>' : '';
   }
-  // ---------- Christmas: new market items arrive gift-wrapped and unwrap ----------
-  var UNWRAP_MS = 1500;
-  // Works out which market slots just received fresh tiles/tokens. Only a real draw or wipe counts: re-renders,
-  // selections and undo (which restores the market without drawing) keep the same ids/turn and so never replay it.
-  function trackUnwrap() {
-    var m = g.market, ids = m.tiles.map(function (x) { return x ? x.id : null; });
-    var prev = ui.mkt, tiles = [], toks = [];
-    if (prev === 'deal') { ids.forEach(function (id, i) { if (id != null) tiles.push(i); }); m.tokens.forEach(function (c, i) { if (c) toks.push(i); }); }
-    else if (prev && g.phase === 'choose') {
-      var ev = g.events.slice(ui.evIdx).map(function (e) { return e.type; });
-      var auto = ev.indexOf('auto') >= 0, wiped = auto || ev.indexOf('three') >= 0 || ev.indexOf('natureWipe') >= 0;
-      if (g.turn > prev.turn) {
-        ids.forEach(function (id, i) { if (id != null && prev.ids.indexOf(id) < 0) tiles.push(i); });
-        m.tokens.forEach(function (c, i) { if (c && (i < 2 || auto)) toks.push(i); });
-      } else if (g.turn === prev.turn && wiped) {
-        m.tokens.forEach(function (c, i) { if (c && (auto || c !== prev.tokens[i])) toks.push(i); });
-      }
-    }
-    if (tiles.length || toks.length) ui.unwrap = { t0: Date.now(), tiles: tiles, toks: toks };
-    ui.mkt = { turn: g.turn, ids: ids, tokens: m.tokens.slice() };
-  }
-  function giftHTML(kind, i) {
-    var u = ui.unwrap, age = u ? Date.now() - u.t0 : UNWRAP_MS;
-    if (skin !== 'xmas' || reduceMQ.matches || !u || age >= UNWRAP_MS || (kind === 'tile' ? u.tiles : u.toks).indexOf(i) < 0) return '';
-    return '<span class="gift gift-' + kind + ' gift-p' + (i % 4) + '" style="--gd:-' + age + 'ms" aria-hidden="true"><i class="rb rb-h"></i><i class="rb rb-v"></i>' +
-      '<svg class="bow" viewBox="-20 -16 40 32"><path d="M0 2 C-6 -14 -20 -12 -17 -2 C-15 6 -4 5 0 2Z M0 2 C6 -14 20 -12 17 -2 C15 6 4 5 0 2Z" fill="#c8312f" stroke="#7e1f22" stroke-width="1.4"/>' +
-      '<path d="M0 3 L-8 14 M0 3 L8 14" stroke="#c8312f" stroke-width="4" stroke-linecap="round"/><circle cx="0" cy="2" r="4" fill="#e3b84a" stroke="#7e1f22" stroke-width="1.2"/></svg></span>';
-  }
   function renderMarket() {
     var m = g.market, active = g.phase === 'choose';
-    trackUnwrap();
     var h = '<div class="stack" title="' + esc(t('tilesLeft', { n: g.deck.length })) + '"><svg viewBox="-30 -40 60 80" class="stack-art">' +
       [12, 6, 0].map(function (o) { return '<polygon transform="translate(0,' + (o - 4) + ')" points="' + poly(HEX_ANG, 24) + '" fill="#d8c7a0" stroke="#7d6a48" stroke-width="1.5"/>'; }).join('') +
       '</svg><b>' + g.deck.length + '</b></div>';
@@ -695,8 +678,8 @@
       var tileLbl = m.tiles[i] ? tileTitle(m.tiles[i]) : t('empty');
       var tokLbl = m.tokens[i] ? t('creature_' + m.tokens[i]) : t('empty');
       h += '<div class="' + cls + '" data-i="' + i + '">' +
-        '<button class="mtile' + (tileSel ? ' sel' : '') + (ui.mode === 'free' ? ' sep' : '') + '" data-act="mtile" data-i="' + i + '" aria-label="' + esc(tileLbl) + '"' + (active ? '' : ' disabled') + '>' + miniTile(m.tiles[i], 0) + giftHTML('tile', i) + '</button>' +
-        '<span class="tokwrap"><button class="mtoken' + (tokSel ? ' sel' : '') + (ui.mode === 'wipe' ? ' wipe' : '') + '" data-act="mtoken" data-i="' + i + '"' + (m.tokens[i] ? ' data-rule="' + m.tokens[i] + '"' : '') + ' aria-label="' + esc(tokLbl) + '"' + (active ? '' : ' disabled') + '>' + miniToken(m.tokens[i]) + giftHTML('token', i) + '</button>' +
+        '<button class="mtile' + (tileSel ? ' sel' : '') + (ui.mode === 'free' ? ' sep' : '') + '" data-act="mtile" data-i="' + i + '" aria-label="' + esc(tileLbl) + '"' + (active ? '' : ' disabled') + '>' + miniTile(m.tiles[i], 0) + '</button>' +
+        '<span class="tokwrap"><button class="mtoken' + (tokSel ? ' sel' : '') + (ui.mode === 'wipe' ? ' wipe' : '') + '" data-act="mtoken" data-i="' + i + '"' + (m.tokens[i] ? ' data-rule="' + m.tokens[i] + '"' : '') + ' aria-label="' + esc(tokLbl) + '"' + (active ? '' : ' disabled') + '>' + miniToken(m.tokens[i]) + '</button>' +
         (m.tokens[i] ? infoBtn(m.tokens[i]) : '') + '</span>' +
         '</div>';
     }
@@ -1166,8 +1149,11 @@
     }
     // "+N" floats up from the tile (shown for every placement; "+0" is muted)
     var txt = (delta >= 0 ? '+' : '') + delta;
-    var pts = svgEl('text', { class: 'fx-pts' + (delta > 0 ? '' : ' zero'), 'text-anchor': 'middle', y: -30 });
-    pts.textContent = txt;
+    // heart/star tile: the seed packet / gift sack icon sits right after the number ("+1 [icon]"), animated with it
+    var pts = svgEl('g', {}), num = svgEl('text', { class: 'fx-pts' + (delta > 0 ? '' : ' zero'), 'text-anchor': gotSeed ? 'end' : 'middle', x: gotSeed ? 2 : 0, y: -30 });
+    num.textContent = txt;
+    pts.appendChild(num);
+    if (gotSeed) pts.appendChild(svgEl('image', { class: 'emo', href: ART + 'icon_seed.webp', x: 5, y: -48, width: 22, height: 22 }));
     root.appendChild(pts);
     anim(pts, reduce ? [{ opacity: 0 }, { opacity: 1, offset: .2 }, { opacity: 1, offset: .75 }, { opacity: 0 }]
       : [{ transform: T(0, 6), opacity: 0 }, { transform: T(0, -6), opacity: 1, offset: .25 }, { transform: T(0, -34), opacity: 1, offset: .75 }, { transform: T(0, -52), opacity: 0 }],
@@ -1527,7 +1513,6 @@
     hidePop();
     ui.turnStart = null;
     ui.ghost = null; ui.tokPreview = null; ui.finalShown = false; ui.evIdx = 0; ui.startSeen = false;
-    ui.mkt = 'deal'; ui.unwrap = null;
     render();
     fitView();
     flushEvents();

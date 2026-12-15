@@ -49,6 +49,8 @@
   --target-stroke: #d6a531;
 }
 :root[data-theme-skin="xmas"] .btn.primary { box-shadow: 0 3px 0 #7e1f22; }
+:root[data-theme-skin="xmas"] .btn.gift-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+:root[data-theme-skin="xmas"] .btn.gift-btn .ico { width: 22px; height: 22px; vertical-align: 0; flex: none; }
 :root[data-theme-skin="xmas"] .btn.seed { color: #8a2a2e; background: #fbefee; }
 :root[data-theme-skin="xmas"] .board-ctrls .btn.plant { box-shadow: 0 3px 0 #7e1f22, 0 4px 12px rgba(0,0,0,.25); }
 * { box-sizing: border-box; }
@@ -64,7 +66,9 @@ body {
 }
 #defs { position: absolute; width: 0; height: 0; overflow: hidden; }
 .emo { pointer-events: none; }
-.placed-token .emo { opacity: .8; }
+.placed-token .emo { opacity: 1; }
+.token-indicator { opacity: .92; transition: opacity .15s; }
+.token-indicator .emo { opacity: .95; }
 .ico { display: inline-block; vertical-align: -0.3em; object-fit: contain; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
@@ -187,13 +191,26 @@ body.placing .inhand, body.ended .inhand { display: flex; animation: pop-in .22s
 .held .mtok { width: 44px; height: 44px; }
 
 /* ---------- board elements ---------- */
-.tile, .ghost, svg.mini { filter: drop-shadow(2px 2.8px 0 rgba(46,36,20,.4)); }
 .spot { cursor: pointer; }
 .spot polygon { fill: var(--spot-fill); stroke: var(--spot-stroke); stroke-width: 3; stroke-dasharray: 6 5; animation: breathe 1.8s ease-in-out infinite; }
 .spot text { fill: var(--spot-stroke); font-size: 26px; font-weight: 800; pointer-events: none; }
 .spot:hover polygon { fill: var(--spot-fill-hi); }
 .ghost { cursor: pointer; opacity: .93; animation: bob 1.6s ease-in-out infinite; }
 .ghost-ring { fill: none; stroke: var(--mustard); stroke-width: 4; }
+.ghost-place { cursor: pointer; }
+.gp-hit { fill: transparent; }
+.gp-disc { fill: #fffaf0; stroke: var(--line); stroke-width: 2; filter: drop-shadow(0 2px 3px rgba(40,30,10,.3)); }
+.ghost-place path { stroke: var(--terracotta); }
+.ghost-place:hover .gp-disc { fill: #fff3d6; stroke: var(--terracotta); }
+.ghost-place.disabled { cursor: not-allowed; opacity: .55; }
+.ghost-place.disabled path { stroke: var(--ink-soft); }
+.ghost-place.disabled:hover .gp-disc { fill: #fffaf0; stroke: var(--line); }
+:root[data-theme-skin="xmas"] .gp-disc { stroke: #d9b9a0; }
+:root[data-theme-skin="xmas"] .ghost-place:hover .gp-disc { stroke: var(--terracotta); }
+@media (prefers-reduced-motion: no-preference) {
+  .gp-pop { animation: gp-pop .18s ease-out; }
+}
+@keyframes gp-pop { from { opacity: 0; transform: scale(.6); } }
 .target { cursor: pointer; }
 .target polygon { fill: rgba(255,240,160,.18); stroke: var(--target-stroke); stroke-width: 3.5; }
 .target > circle { fill: rgba(255,255,255,.0); stroke: #fff6c9; stroke-width: 3; stroke-dasharray: 5 5; animation: spin 6s linear infinite; transform-box: fill-box; transform-origin: center; }
@@ -239,18 +256,37 @@ body.choosing .nursery { display: block; animation: nursery-in .28s ease-out; }
 .stack b { font-size: 16px; color: var(--ink); }
 .slot {
   display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 6px; border-radius: 12px; padding: 6px;
-  background: var(--card); border: 2px solid var(--line); box-shadow: 0 2px 0 var(--line); transition: border-color .15s, transform .1s, background .15s;
+  border: 2px solid transparent; transition: transform .1s;
 }
 .slot.pickable { cursor: pointer; }
-.slot.pickable:hover { border-color: var(--terracotta); background: #fff3e2; transform: translateY(-2px); }
 .slot.inactive { opacity: .55; }
 .slot button { background: none; border: 2px solid transparent; padding: 0; border-radius: 10px; cursor: inherit; display: block; }
 .slot button:disabled { cursor: default; }
 .slot button.sep { cursor: pointer; border-style: dashed; border-color: var(--line); }
 .slot button.wipe { cursor: pointer; border-style: dashed; border-color: #b07cc6; }
-.slot button.sel { border-color: var(--terracotta); border-style: solid; background: #ffe9d4; }
+.slot button.sel { border-color: var(--terracotta); border-style: solid; }
 .slot .mini { width: clamp(92px, 10vw, 150px); aspect-ratio: 1; display: block; }
 .slot .mtok { width: clamp(58px, 5.8vw, 90px); aspect-ratio: 1; height: auto; display: block; }
+/* market tiles and tokens: no shadow at rest; hovering/focusing the whole box lifts both with a soft Apple-style shadow */
+.slot .mini, .slot .mtok, .held .mtok { transition: filter .18s ease-out, transform .18s ease-out; transform-origin: center; }
+.slot { position: relative; }
+@media (hover: hover) {
+  .slot:hover { z-index: 3; }
+  .slot:hover button:not(:disabled) .mini, .slot:hover button:not(:disabled) .mtok {
+    filter: drop-shadow(0 10px 18px rgba(30,20,10,.28)) drop-shadow(0 2px 4px rgba(30,20,10,.18)); transform: scale(1.1);
+  }
+  .held .tokfocus:hover .mtok { filter: drop-shadow(0 10px 18px rgba(30,20,10,.28)) drop-shadow(0 2px 4px rgba(30,20,10,.18)); }
+}
+.slot:focus-within { z-index: 3; }
+.slot:has(button:focus-visible) button:not(:disabled) .mini, .slot:has(button:focus-visible) button:not(:disabled) .mtok {
+  filter: drop-shadow(0 10px 18px rgba(30,20,10,.28)) drop-shadow(0 2px 4px rgba(30,20,10,.18)); transform: scale(1.1);
+}
+.held .tokfocus:focus-visible .mtok { filter: drop-shadow(0 10px 18px rgba(30,20,10,.28)) drop-shadow(0 2px 4px rgba(30,20,10,.18)); }
+@media (prefers-reduced-motion: reduce) {
+  .slot .mini, .slot .mtok { transition: filter .18s ease-out; }
+  .slot:hover button:not(:disabled) .mini, .slot:hover button:not(:disabled) .mtok,
+  .slot:has(button:focus-visible) button:not(:disabled) .mini, .slot:has(button:focus-visible) button:not(:disabled) .mtok { transform: none; }
+}
 
 /* ---------- drawer ---------- */
 .drawer {
@@ -578,37 +614,3 @@ table.score .tot td { border-top: 2px solid var(--green); font-size: 17px; font-
   border-radius: 0.75rem;
 }
 
-/* ---------- Christmas: new market items arrive gift-wrapped and unwrap ---------- */
-.gift { display: none; }
-:root[data-theme-skin="xmas"] .slot button { position: relative; }
-@media (prefers-reduced-motion: no-preference) {
-  :root[data-theme-skin="xmas"] .gift {
-    display: block; position: absolute; inset: 2px; pointer-events: none; z-index: 2;
-    animation: gift-paper 1.5s var(--gd, 0s) cubic-bezier(.4,0,.3,1) both;
-    background: #c8312f;
-  }
-  .gift-tile { clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%); }
-  .gift-token { border-radius: 50%; }
-  .gift-p0 { background: repeating-linear-gradient(45deg, #c8312f 0 7px, #f6ecd8 7px 11px); }
-  .gift-p1 { background: radial-gradient(circle, #e3b84a 2.5px, transparent 3px) 0 0 / 11px 11px, #1f5a3a; }
-  .gift-p2 { background: radial-gradient(circle, #f3d27a 2px, transparent 2.5px) 0 0 / 9px 9px, #8e1f2b; }
-  .gift-p3 { background: repeating-linear-gradient(-45deg, #1f5a3a 0 7px, #c8312f 7px 11px); }
-  .gift .rb { position: absolute; background: linear-gradient(90deg, #d6a531, #f3d27a 50%, #d6a531); box-shadow: 0 0 0 1px rgba(126,31,34,.35); }
-  .gift .rb-h { left: 0; right: 0; top: 43%; height: 14%; animation: gift-rb-h 1.5s var(--gd, 0s) ease-in both; }
-  .gift .rb-v { top: 0; bottom: 0; left: 43%; width: 14%; animation: gift-rb-v 1.5s var(--gd, 0s) ease-in both; }
-  .gift .bow { position: absolute; left: 50%; top: 50%; width: 46%; margin: -17% 0 0 -23%; transform-origin: 50% 70%; animation: gift-bow 1.5s var(--gd, 0s) ease-in both; filter: drop-shadow(0 1px 1px rgba(0,0,0,.3)); }
-}
-@keyframes gift-paper {
-  0% { opacity: 1; transform: scale(1) rotate(0); }
-  10% { transform: scale(1.03) rotate(-3deg); }
-  20% { transform: scale(1.03) rotate(3deg); }
-  30%, 45% { opacity: 1; transform: scale(1) rotate(0); }
-  100% { opacity: 0; transform: scale(1.35) rotate(6deg); }
-}
-@keyframes gift-bow {
-  0%, 32% { opacity: 1; transform: translateY(0) rotate(0) scale(1); }
-  60% { opacity: 1; transform: translateY(-34%) rotate(-25deg) scale(1.15); }
-  75%, 100% { opacity: 0; transform: translateY(-60%) rotate(-40deg) scale(.8); }
-}
-@keyframes gift-rb-h { 0%, 38% { transform: translateX(0); opacity: 1; } 75%, 100% { transform: translateX(110%); opacity: 0; } }
-@keyframes gift-rb-v { 0%, 38% { transform: translateY(0); opacity: 1; } 75%, 100% { transform: translateY(110%); opacity: 0; } }
