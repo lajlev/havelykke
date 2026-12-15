@@ -103,6 +103,9 @@ body {
 .fx-pts { font-family: var(--font-display); font-weight: 800; font-size: 22px; fill: #fff8e6; stroke: #2f6a2c; stroke-width: 4px; paint-order: stroke; }
 .fx-pts.zero { font-size: 15px; fill: #fffaf0; stroke: #7d6a48; stroke-width: 3px; opacity: .8; }
 :root[data-theme-skin="xmas"] .fx-pts { stroke: #8a1f24; }
+.fx-pts.fx-delta { font-size: 17px; }
+.fx-pts.fx-delta.down { fill: #fff0ea; stroke: #b5452c; }
+:root[data-theme-skin="xmas"] .fx-pts.fx-delta.down { stroke: #5a1d6b; }
 .fx-seed { position: fixed; z-index: 60; width: 32px; height: 32px; pointer-events: none; filter: drop-shadow(0 2px 3px rgba(0,0,0,.3)); }
 .menu-item.sound { display: inline-flex; align-items: center; gap: 8px; }
 /* version label + changelog */
@@ -574,3 +577,38 @@ table.score .tot td { border-top: 2px solid var(--green); font-size: 17px; font-
   border: 1px solid currentColor;
   border-radius: 0.75rem;
 }
+
+/* ---------- Christmas: new market items arrive gift-wrapped and unwrap ---------- */
+.gift { display: none; }
+:root[data-theme-skin="xmas"] .slot button { position: relative; }
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-theme-skin="xmas"] .gift {
+    display: block; position: absolute; inset: 2px; pointer-events: none; z-index: 2;
+    animation: gift-paper 1.5s var(--gd, 0s) cubic-bezier(.4,0,.3,1) both;
+    background: #c8312f;
+  }
+  .gift-tile { clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%); }
+  .gift-token { border-radius: 50%; }
+  .gift-p0 { background: repeating-linear-gradient(45deg, #c8312f 0 7px, #f6ecd8 7px 11px); }
+  .gift-p1 { background: radial-gradient(circle, #e3b84a 2.5px, transparent 3px) 0 0 / 11px 11px, #1f5a3a; }
+  .gift-p2 { background: radial-gradient(circle, #f3d27a 2px, transparent 2.5px) 0 0 / 9px 9px, #8e1f2b; }
+  .gift-p3 { background: repeating-linear-gradient(-45deg, #1f5a3a 0 7px, #c8312f 7px 11px); }
+  .gift .rb { position: absolute; background: linear-gradient(90deg, #d6a531, #f3d27a 50%, #d6a531); box-shadow: 0 0 0 1px rgba(126,31,34,.35); }
+  .gift .rb-h { left: 0; right: 0; top: 43%; height: 14%; animation: gift-rb-h 1.5s var(--gd, 0s) ease-in both; }
+  .gift .rb-v { top: 0; bottom: 0; left: 43%; width: 14%; animation: gift-rb-v 1.5s var(--gd, 0s) ease-in both; }
+  .gift .bow { position: absolute; left: 50%; top: 50%; width: 46%; margin: -17% 0 0 -23%; transform-origin: 50% 70%; animation: gift-bow 1.5s var(--gd, 0s) ease-in both; filter: drop-shadow(0 1px 1px rgba(0,0,0,.3)); }
+}
+@keyframes gift-paper {
+  0% { opacity: 1; transform: scale(1) rotate(0); }
+  10% { transform: scale(1.03) rotate(-3deg); }
+  20% { transform: scale(1.03) rotate(3deg); }
+  30%, 45% { opacity: 1; transform: scale(1) rotate(0); }
+  100% { opacity: 0; transform: scale(1.35) rotate(6deg); }
+}
+@keyframes gift-bow {
+  0%, 32% { opacity: 1; transform: translateY(0) rotate(0) scale(1); }
+  60% { opacity: 1; transform: translateY(-34%) rotate(-25deg) scale(1.15); }
+  75%, 100% { opacity: 0; transform: translateY(-60%) rotate(-40deg) scale(.8); }
+}
+@keyframes gift-rb-h { 0%, 38% { transform: translateX(0); opacity: 1; } 75%, 100% { transform: translateX(110%); opacity: 0; } }
+@keyframes gift-rb-v { 0%, 38% { transform: translateY(0); opacity: 1; } 75%, 100% { transform: translateY(110%); opacity: 0; } }

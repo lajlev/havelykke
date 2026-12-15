@@ -77,12 +77,13 @@
       herb: { fill: '#c4b8e2', ink: '#d6ccec', motif: 'sprigs' },      // lavender sage
       flower: { fill: '#f8cad6', ink: '#fbdde5', motif: 'petals' }     // soft pink
     },
+    // Christmas: every terrain is its own gift-wrap paper (design + colour family), so terrains stay distinguishable.
     xmas: {
-      veg: { fill: '#285e40', ink: '#33704f', motif: 'trees' },        // pine green (snowy forest)
-      orchard: { fill: '#9a5a32', ink: '#ab6c42', motif: 'icing' },    // cinnamon (gingerbread village)
-      herb: { fill: '#d4545a', ink: '#e07c80', motif: 'stripes' },     // candy cane red
-      flower: { fill: '#e0a43f', ink: '#ebb95f', motif: 'stars' },     // warm amber (workshop)
-      pond: { fill: '#a9d3ea', ink: '#c5e2f2', motif: 'cracks' }       // ice blue (frozen lake)
+      veg: { fill: '#1f5a3a', ink: '#e3b84a', ink2: '#f6e7b4', motif: 'wrapDots' },       // green paper, gold polka dots
+      orchard: { fill: '#8e1f2b', ink: '#e3b84a', ink2: '#c9a13a', motif: 'wrapRibbon' }, // burgundy paper, gold ribbon bands
+      herb: { fill: '#d9444c', ink: '#fbf3e6', ink2: '#fbf3e6', motif: 'wrapStripes' },   // red paper, candy stripes
+      flower: { fill: '#e0a43f', ink: '#b8302f', ink2: '#1f5a3a', motif: 'wrapStars' },   // gold paper, red and green stars
+      pond: { fill: '#a9d3ea', ink: '#ffffff', ink2: '#e6f2fb', motif: 'wrapFlakes' }     // icy blue paper, white snowflakes
     }
   };
   var GRAIN = 'assets/art/common/grain.webp'; // shared by both skins; a sub-folder, so skin path rewriting leaves it alone
@@ -156,12 +157,54 @@
       }).join('') + '<path d="M-40 30 q20 -8 40 0 t40 0" fill="none" stroke="#ffffff" stroke-width="1.4" opacity=".3"/>';
     }
   };
+  // gift-wrap motifs (Christmas only): regular repeats around the tile centre, drawn in the -50..50 cell
+  function starPts(cx, cy, ro, ri) {
+    var pts = [];
+    for (var i = 0; i < 10; i++) { var a = (i * 36 - 90) * Math.PI / 180, rr = i % 2 ? ri : ro; pts.push((cx + rr * Math.cos(a)).toFixed(1) + ',' + (cy + rr * Math.sin(a)).toFixed(1)); }
+    return pts.join(' ');
+  }
+  MOTIFS.wrapDots = function (ink, ink2) {
+    var s = '';
+    for (var r = -3; r <= 3; r++) for (var c = -3; c <= 3; c++) {
+      var x = c * 24 + (r % 2 ? 12 : 0), y = r * 17;
+      s += '<circle cx="' + x + '" cy="' + y + '" r="5" fill="' + ink + '"/><circle cx="' + (x - 1.4) + '" cy="' + (y - 1.4) + '" r="1.4" fill="' + ink2 + '" opacity=".7"/>';
+    }
+    return s;
+  };
+  MOTIFS.wrapRibbon = function (ink, ink2) { // crossing ribbon bands with a thin edge line, plus a tiny bow at the crossing
+    return '<rect x="-60" y="-9" width="120" height="18" fill="' + ink + '"/><rect x="-9" y="-60" width="18" height="120" fill="' + ink + '"/>' +
+      '<path d="M-60 -5 H60 M-60 5 H60 M-5 -60 V60 M5 -60 V60" stroke="' + ink2 + '" stroke-width="1.2" opacity=".8"/>' +
+      '<path d="M0 0 l-13 -9 v18z M0 0 l13 -9 v18z" fill="' + ink2 + '"/><circle r="4" fill="' + ink + '"/>';
+  };
+  MOTIFS.wrapStripes = function (ink) {
+    var s = '';
+    for (var o = -100; o <= 100; o += 20) s += '<path d="M' + o + ' -55 l110 110" stroke="' + ink + '" stroke-width="7" opacity=".92"/>';
+    return s;
+  };
+  MOTIFS.wrapStars = function (ink, ink2) {
+    var s = '';
+    for (var r = -2; r <= 2; r++) for (var c = -2; c <= 2; c++) {
+      var x = c * 30 + (r % 2 ? 15 : 0), y = r * 26;
+      s += '<polygon points="' + starPts(x, y, 8, 3.4) + '" fill="' + ((r + c + 4) % 2 ? ink2 : ink) + '"/>';
+    }
+    return s;
+  };
+  MOTIFS.wrapFlakes = function (ink, ink2) {
+    var s = '';
+    [[-26, -20], [24, -26], [0, 4], [-30, 30], [30, 26]].forEach(function (p, n) {
+      var r = n === 2 ? 13 : 10, x = p[0], y = p[1];
+      s += '<g stroke="' + ink + '" stroke-width="2.2" stroke-linecap="round" fill="none">';
+      for (var i = 0; i < 3; i++) { var a = i * Math.PI / 3, dx = r * Math.cos(a), dy = r * Math.sin(a); s += '<path d="M' + (x - dx).toFixed(1) + ' ' + (y - dy).toFixed(1) + ' L' + (x + dx).toFixed(1) + ' ' + (y + dy).toFixed(1) + '"/>'; }
+      s += '</g><circle cx="' + x + '" cy="' + y + '" r="2" fill="' + ink2 + '"/>';
+    });
+    return s;
+  };
   function terrainPattern(x, v) {
     var st = tileStyle(x);
     return '<pattern id="p-' + x + '-' + v + '" x="-50" y="-50" width="100" height="100" patternUnits="userSpaceOnUse"' +
       (v ? ' patternTransform="rotate(' + v * 90 + ')"' : '') + '>' +
       '<rect width="100" height="100" fill="' + st.fill + '"/>' +
-      '<g transform="translate(50,50)">' + MOTIFS[st.motif](st.ink) + '</g>' +
+      '<g transform="translate(50,50)">' + MOTIFS[st.motif](st.ink, st.ink2) + '</g>' +
       '<image href="' + GRAIN + '" x="0" y="0" width="100" height="100" opacity=".55"/></pattern>';
   }
   // CSS for a small swatch of a terrain (score table, goals)
@@ -382,17 +425,35 @@
   function rotate(d) { if (ui.ghost) { ui.ghost.rot = (ui.ghost.rot + d + 6) % 6; render(); restrictionHints(); } }
   // General confirm (✓ button, Enter, second tap): plants the ghost tile, or places the previewed token.
   function confirmPlace() {
-    if (g.phase === 'placeTile' && ui.ghost && HL.placeTile(g, ui.ghost.k, ui.ghost.rot)) { ui.ghost = null; afterAction(); }
+    if (g.phase === 'placeTile' && ui.ghost) {
+      var tk = ui.ghost.k, before = HL.itemScores(g.board, g.variants);
+      if (HL.placeTile(g, tk, ui.ghost.rot)) {
+        ui.ghost = null; afterAction();
+        finishFx();
+        playDeltas(HL.itemDeltas(before, HL.itemScores(g.board, g.variants)), true);
+      }
+    }
     else if (g.phase === 'placeToken' && ui.tokPreview) {
       var k = ui.tokPreview, c = g.held.token, nat = g.nature;
       var d = ui.preview && ui.preview.k === k ? ui.preview.d : previewDelta(k, c);
+      var itemsBefore = HL.itemScores(g.board, g.variants);
       ui.tokPreview = null;
       finishFx();
       ui.animK = k; // the real token stays hidden until the arrival animation is done
       if (!HL.placeToken(g, k)) ui.animK = null;
+      var others = ui.animK ? HL.itemDeltas(itemsBefore, HL.itemScores(g.board, g.variants), [k + ':token']) : [];
       afterAction();
-      if (ui.animK) playPlacement(k, c, d, g.nature > nat);
+      if (ui.animK) playPlacement(k, c, d, g.nature > nat, others);
     }
+  }
+  // Undo the last tile placement (only possible until the turn ends and the next tiles are drawn).
+  function doUndo() {
+    if (!HL.canUndo(g)) return;
+    finishFx(); hidePop();
+    HL.undo(g);
+    ui.evIdx = Math.min(ui.evIdx, g.events.length);
+    ui.ghost = null; ui.tokPreview = null; ui.preview = null; ui.animK = null;
+    afterAction();
   }
   function resetMode() { ui.mode = 'normal'; ui.free = { tile: null, token: null }; ui.wipe = {}; }
   function afterAction() {
@@ -578,12 +639,42 @@
     zp.hidden = !(g.phase === 'placeTile' || tokPhase);
     zp.disabled = g.phase === 'placeTile' ? (!ui.ghost || ghostBlocked()) : !ui.tokPreview;
     zp.title = t(g.phase === 'placeToken' ? 'confirm' : 'place'); zp.setAttribute('aria-label', zp.title);
+    $('#zUndo').hidden = !HL.canUndo(g);
     $('#actions').innerHTML = g.phase === 'choose' ? '' : held + '<div class="btns">' + h + '</div>';
     $('#actions').setAttribute('aria-label', t('held'));
     $('#sheetActions').innerHTML = g.phase === 'choose' ? (modeHint ? '<p class="mode-hint">' + modeHint + '</p>' : '') + '<div class="btns">' + chooseH + '</div>' : '';
   }
+  // ---------- Christmas: new market items arrive gift-wrapped and unwrap ----------
+  var UNWRAP_MS = 1500;
+  // Works out which market slots just received fresh tiles/tokens. Only a real draw or wipe counts: re-renders,
+  // selections and undo (which restores the market without drawing) keep the same ids/turn and so never replay it.
+  function trackUnwrap() {
+    var m = g.market, ids = m.tiles.map(function (x) { return x ? x.id : null; });
+    var prev = ui.mkt, tiles = [], toks = [];
+    if (prev === 'deal') { ids.forEach(function (id, i) { if (id != null) tiles.push(i); }); m.tokens.forEach(function (c, i) { if (c) toks.push(i); }); }
+    else if (prev && g.phase === 'choose') {
+      var ev = g.events.slice(ui.evIdx).map(function (e) { return e.type; });
+      var auto = ev.indexOf('auto') >= 0, wiped = auto || ev.indexOf('three') >= 0 || ev.indexOf('natureWipe') >= 0;
+      if (g.turn > prev.turn) {
+        ids.forEach(function (id, i) { if (id != null && prev.ids.indexOf(id) < 0) tiles.push(i); });
+        m.tokens.forEach(function (c, i) { if (c && (i < 2 || auto)) toks.push(i); });
+      } else if (g.turn === prev.turn && wiped) {
+        m.tokens.forEach(function (c, i) { if (c && (auto || c !== prev.tokens[i])) toks.push(i); });
+      }
+    }
+    if (tiles.length || toks.length) ui.unwrap = { t0: Date.now(), tiles: tiles, toks: toks };
+    ui.mkt = { turn: g.turn, ids: ids, tokens: m.tokens.slice() };
+  }
+  function giftHTML(kind, i) {
+    var u = ui.unwrap, age = u ? Date.now() - u.t0 : UNWRAP_MS;
+    if (skin !== 'xmas' || reduceMQ.matches || !u || age >= UNWRAP_MS || (kind === 'tile' ? u.tiles : u.toks).indexOf(i) < 0) return '';
+    return '<span class="gift gift-' + kind + ' gift-p' + (i % 4) + '" style="--gd:-' + age + 'ms" aria-hidden="true"><i class="rb rb-h"></i><i class="rb rb-v"></i>' +
+      '<svg class="bow" viewBox="-20 -16 40 32"><path d="M0 2 C-6 -14 -20 -12 -17 -2 C-15 6 -4 5 0 2Z M0 2 C6 -14 20 -12 17 -2 C15 6 4 5 0 2Z" fill="#c8312f" stroke="#7e1f22" stroke-width="1.4"/>' +
+      '<path d="M0 3 L-8 14 M0 3 L8 14" stroke="#c8312f" stroke-width="4" stroke-linecap="round"/><circle cx="0" cy="2" r="4" fill="#e3b84a" stroke="#7e1f22" stroke-width="1.2"/></svg></span>';
+  }
   function renderMarket() {
     var m = g.market, active = g.phase === 'choose';
+    trackUnwrap();
     var h = '<div class="stack" title="' + esc(t('tilesLeft', { n: g.deck.length })) + '"><svg viewBox="-30 -40 60 80" class="stack-art">' +
       [12, 6, 0].map(function (o) { return '<polygon transform="translate(0,' + (o - 4) + ')" points="' + poly(HEX_ANG, 24) + '" fill="#d8c7a0" stroke="#7d6a48" stroke-width="1.5"/>'; }).join('') +
       '</svg><b>' + g.deck.length + '</b></div>';
@@ -596,8 +687,8 @@
       var tileLbl = m.tiles[i] ? tileTitle(m.tiles[i]) : t('empty');
       var tokLbl = m.tokens[i] ? t('creature_' + m.tokens[i]) : t('empty');
       h += '<div class="' + cls + '" data-i="' + i + '">' +
-        '<button class="mtile' + (tileSel ? ' sel' : '') + (ui.mode === 'free' ? ' sep' : '') + '" data-act="mtile" data-i="' + i + '" aria-label="' + esc(tileLbl) + '"' + (active ? '' : ' disabled') + '>' + miniTile(m.tiles[i], 0) + '</button>' +
-        '<span class="tokwrap"><button class="mtoken' + (tokSel ? ' sel' : '') + (ui.mode === 'wipe' ? ' wipe' : '') + '" data-act="mtoken" data-i="' + i + '"' + (m.tokens[i] ? ' data-rule="' + m.tokens[i] + '"' : '') + ' aria-label="' + esc(tokLbl) + '"' + (active ? '' : ' disabled') + '>' + miniToken(m.tokens[i]) + '</button>' +
+        '<button class="mtile' + (tileSel ? ' sel' : '') + (ui.mode === 'free' ? ' sep' : '') + '" data-act="mtile" data-i="' + i + '" aria-label="' + esc(tileLbl) + '"' + (active ? '' : ' disabled') + '>' + miniTile(m.tiles[i], 0) + giftHTML('tile', i) + '</button>' +
+        '<span class="tokwrap"><button class="mtoken' + (tokSel ? ' sel' : '') + (ui.mode === 'wipe' ? ' wipe' : '') + '" data-act="mtoken" data-i="' + i + '"' + (m.tokens[i] ? ' data-rule="' + m.tokens[i] + '"' : '') + ' aria-label="' + esc(tokLbl) + '"' + (active ? '' : ' disabled') + '>' + miniToken(m.tokens[i]) + giftHTML('token', i) + '</button>' +
         (m.tokens[i] ? infoBtn(m.tokens[i]) : '') + '</span>' +
         '</div>';
     }
@@ -1032,7 +1123,24 @@
         { transform: T(dx, dy + fall, 'rotate(' + spin + ') scale(.8)'), opacity: 0 }], { duration: 900, delay: FX_MS * .55, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'both' });
     }
   }
-  function playPlacement(k, c, delta, gotSeed) {
+  // Christmas: a small burst of snowflakes and stars around a score popup (x,y relative to the tile centre).
+  function sparkle(root, x, y, delay, reduce, big) {
+    if (skin !== 'xmas' || reduce) return;
+    var n = big ? 9 : 6, cols = ['#ffffff', '#f3d27a', '#e6f2fb', '#d6a531'];
+    for (var i = 0; i < n; i++) {
+      var p, col = cols[i % cols.length];
+      if (i % 2) p = svgEl('polygon', { points: starPts(0, 0, 4, 1.6), fill: col, stroke: '#b9d3e6', 'stroke-width': .4 });
+      else p = svgEl('path', { d: 'M-3.5 0H3.5M-1.75 -3L1.75 3M-1.75 3L1.75 -3', stroke: col === '#f3d27a' ? '#e3b84a' : '#ffffff', 'stroke-width': 1.3, 'stroke-linecap': 'round', fill: 'none' });
+      p.style.transformOrigin = '0 0';
+      p.setAttribute('opacity', 0);
+      root.appendChild(p);
+      var a = (i / n) * Math.PI * 2 + Math.random() * .6, d = 16 + Math.random() * (big ? 20 : 14);
+      var dx = Math.cos(a) * d, dy = Math.sin(a) * d * .8 - 6;
+      anim(p, [{ transform: T(x, y, 'scale(.3) rotate(0deg)'), opacity: 0 }, { transform: T(x + dx, y + dy, 'scale(1) rotate(90deg)'), opacity: 1, offset: .35 },
+        { transform: T(x + dx * 1.2, y + dy + 16, 'scale(.7) rotate(200deg)'), opacity: 0 }], { duration: 950, delay: delay, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'both' });
+    }
+  }
+  function playPlacement(k, c, delta, gotSeed, others) {
     finishFx();
     var layer = document.getElementById('fxVp'), p = hexToPixel(k), reduce = reduceMQ.matches;
     var root = svgEl('g', { transform: 'translate(' + p[0].toFixed(1) + ',' + p[1].toFixed(1) + ')', class: 'fx' });
@@ -1056,9 +1164,31 @@
     anim(pts, reduce ? [{ opacity: 0 }, { opacity: 1, offset: .2 }, { opacity: 1, offset: .75 }, { opacity: 0 }]
       : [{ transform: T(0, 6), opacity: 0 }, { transform: T(0, -6), opacity: 1, offset: .25 }, { transform: T(0, -34), opacity: 1, offset: .75 }, { transform: T(0, -52), opacity: 0 }],
       { duration: FX_MS + 300, delay: reduce ? 0 : FX_MS * .45, easing: 'ease-out', fill: 'both' });
+    if (delta > 0) sparkle(root, 0, -40, FX_MS * .55, reduce, true);
     if (gotSeed) seedFlourish(k, reduce);
+    playDeltas(others, false);
     playSound(c);
     fx.timer = setTimeout(finishFx, FX_MS * 1.45 + 400);
+  }
+  // "+N" / "-N" badges over already-placed tiles and tokens whose score changed because of this placement.
+  // Same timing and float-up animation as the placement's own "+N"; tile badges sit left, token badges right.
+  function playDeltas(list, own) {
+    if (!list || !list.length) return;
+    var layer = document.getElementById('fxVp'), reduce = reduceMQ.matches;
+    if (own) { clearTimeout(fx.timer); fx.timer = setTimeout(finishFx, FX_MS * 1.45 + 400); }
+    list.forEach(function (it) {
+      var p = hexToPixel(it.k), pos = it.delta > 0;
+      var root = svgEl('g', { transform: 'translate(' + p[0].toFixed(1) + ',' + p[1].toFixed(1) + ')', class: 'fx fx-other' });
+      var txt = svgEl('text', { class: 'fx-pts fx-delta ' + (pos ? 'up' : 'down'), 'text-anchor': 'middle', x: it.kind === 'tile' ? -14 : 14, y: -30 });
+      txt.textContent = (pos ? '+' : '-') + Math.abs(it.delta);
+      root.appendChild(txt);
+      layer.appendChild(root);
+      fx.nodes.push(root);
+      anim(txt, reduce ? [{ opacity: 0 }, { opacity: 1, offset: .2 }, { opacity: 1, offset: .75 }, { opacity: 0 }]
+        : [{ transform: T(0, 6), opacity: 0 }, { transform: T(0, -6), opacity: 1, offset: .25 }, { transform: T(0, -34), opacity: 1, offset: .75 }, { transform: T(0, -52), opacity: 0 }],
+        { duration: FX_MS + 300, delay: reduce ? 0 : FX_MS * .45, easing: 'ease-out', fill: 'both' });
+      sparkle(root, it.kind === 'tile' ? -14 : 14, -36, FX_MS * .55, reduce, false);
+    });
   }
   // heart/star tile: the seed packet / gift sack flies to the HUD badge
   function seedFlourish(k, reduce) {
@@ -1388,6 +1518,7 @@
     resetMode();
     hidePop();
     ui.ghost = null; ui.tokPreview = null; ui.finalShown = false; ui.evIdx = 0; ui.startSeen = false;
+    ui.mkt = 'deal'; ui.unwrap = null;
     render();
     fitView();
     flushEvents();
@@ -1506,12 +1637,20 @@
     $('#zOut').onclick = function () { var r = $('#board').getBoundingClientRect(); zoomAt(r.width / 2, r.height / 2, ui.view.s / 1.25); };
     $('#zFit').onclick = function () { fitView(true); };
     $('#zPlace').onclick = confirmPlace;
+    $('#zUndo').onclick = doUndo;
     document.querySelectorAll('dialog').forEach(function (d) {
       d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
     });
     document.addEventListener('keydown', function (e) {
       if (document.querySelector('dialog[open]')) return;
       var k = e.key.toLowerCase();
+      if (k === 'z' && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+        var tg = e.target, tag = tg && tg.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (tg && tg.isContentEditable)) return;
+        if (HL.canUndo(g)) { e.preventDefault(); doUndo(); }
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (k === 'q') rotate(-1);
       else if (k === 'e' || k === 'r') rotate(1);
       else if (k === 'enter') confirmPlace();

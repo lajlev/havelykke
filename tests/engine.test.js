@@ -665,5 +665,62 @@ test('all five calendar cards score qualifying tokens through preview and final 
   });
 });
 
+test('itemDeltas reports changed scores of other tokens on placement', function () {
+  var b = board([[0, 0, ['veg'], 'robin'], [3, 0, ['veg'], null]]);
+  var v = HL.defaultVariants ? HL.defaultVariants() : null;
+  var before = HL.itemScores(b, v);
+  b[K(3, 0)].token = 'robin';
+  var d = HL.itemDeltas(before, HL.itemScores(b, v), [K(3, 0) + ':token']);
+  assert(d.every(function (x) { return x.k !== K(3, 0) || x.kind !== 'token'; }));
+  assert(Array.isArray(d));
+  assert.deepStrictEqual(HL.itemDeltas(before, before), []);
+});
+
+console.log('\nUndo');
+function toPlaceToken(seed) {
+  var g = HL.newGame(seed);
+  HL.selectPair(g, 0, 0);
+  if (g.phase !== 'placeTile') throw new Error('expected placeTile, got ' + g.phase);
+  for (var rot = 0; rot < 6; rot++) for (var i = 0; i < HL.validTilePositions(g.board).length; i++) {
+    var k = HL.validTilePositions(g.board)[i];
+    if (HL.placeTile(g, k, rot)) return { g: g, k: k, rot: rot };
+  }
+  throw new Error('no valid tile placement');
+}
+test('undo restores board, hand, market and rng after tile placement', function () {
+  var g = HL.newGame(7); HL.selectPair(g, 0, 0);
+  var snap = JSON.stringify({ b: g.board, h: g.held, m: g.market, d: g.deck, bag: g.bag, n: g.nature, t: g.turn, p: g.phase });
+  var rng = g._rand.getState();
+  var k = HL.validTilePositions(g.board).filter(function (p) { return HL.placeTile(g, p, 0); })[0];
+  assert(k && g.phase === 'placeToken' && HL.canUndo(g));
+  assert.strictEqual(HL.undo(g), true);
+  assert.strictEqual(JSON.stringify({ b: g.board, h: g.held, m: g.market, d: g.deck, bag: g.bag, n: g.nature, t: g.turn, p: g.phase }), snap);
+  assert.strictEqual(g._rand.getState(), rng);
+  assert.strictEqual(HL.canUndo(g), false);
+});
+test('replay after undo matches a game without undo (rng restored)', function () {
+  var a = toPlaceToken(11), b = toPlaceToken(11);
+  HL.undo(a.g);
+  assert(HL.placeTile(a.g, a.k, a.rot));
+  var A = a.g, B = b.g;
+  HL.discardToken(A); HL.discardToken(B);
+  assert.deepStrictEqual(A.market, B.market);
+  assert.deepStrictEqual(A.bag, B.bag);
+  assert.strictEqual(A._rand.getState(), B._rand.getState());
+});
+test('undo window closes when the next tiles are drawn', function () {
+  var r = toPlaceToken(5);
+  HL.discardToken(r.g);
+  assert.strictEqual(r.g.phase, 'choose');
+  assert.strictEqual(HL.canUndo(r.g), false);
+  assert.strictEqual(HL.undo(r.g), false);
+});
+test('undo is a no-op when nothing was placed', function () {
+  var g = HL.newGame(3);
+  assert.strictEqual(HL.undo(g), false);
+  HL.selectPair(g, 0, 0);
+  assert.strictEqual(HL.undo(g), false);
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

@@ -40,13 +40,16 @@
   // Seeded RNG (mulberry32)
   function makeRng(seed) {
     var s = seed >>> 0;
-    return function () {
+    var rand = function () {
       s = (s + 0x6D2B79F5) | 0;
       var t = s;
       t = Math.imul(t ^ (t >>> 15), t | 1);
       t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
+    rand.getState = function () { return s; };   // lets undo rewind the generator
+    rand.setState = function (v) { s = v | 0; };
+    return rand;
   }
   function shuffle(arr, rand) {
     for (var i = arr.length - 1; i > 0; i--) {
@@ -133,6 +136,7 @@
       held: null,               // {tile, token, tileIdx, tokenIdx, free:boolean, placedAt}
       threeWipeUsed: false,
       events: [],
+      undo: null,               // one-level undo snapshot of the last tile placement (see placeTile)
       _rand: rand
     };
     CREATURES.forEach(function (c) { for (var i = 0; i < TOKENS_PER_CREATURE; i++) g.bag.push(c); });
@@ -238,10 +242,31 @@
   function placeTile(g, k, rot) {
     if (g.phase !== 'placeTile' || !isValidTilePos(g.board, k)) return false;
     if (tileRestriction(g, k, g.held.tile, rot) && !tileRestrictionWaived(g, g.held.tile)) return false;
+    g.undo = takeSnapshot(g);
     g.board[k] = { tile: g.held.tile, rot: ((rot % 6) + 6) % 6, token: null };
     g.held.placedAt = k;
     g.phase = 'placeToken';
     if (!g.held.token || tokenTargets(g, g.held.token).length === 0) emit(g, 'noTarget', { creature: g.held.token });
+    return true;
+  }
+  // One-level undo. The snapshot is taken just before a tile is placed and dropped as soon as the
+  // turn ends (endTurn draws the next market), so it only ever covers the placed tile.
+  function takeSnapshot(g) {
+    return {
+      data: JSON.parse(JSON.stringify({ turn: g.turn, phase: g.phase, deck: g.deck, bag: g.bag, market: g.market,
+        board: g.board, nature: g.nature, held: g.held, threeWipeUsed: g.threeWipeUsed })),
+      events: g.events.length,
+      rng: g._rand.getState()
+    };
+  }
+  function canUndo(g) { return !!g.undo && g.phase === 'placeToken'; }
+  function undo(g) {
+    if (!canUndo(g)) return false;
+    var snap = g.undo, d = JSON.parse(JSON.stringify(snap.data));
+    Object.keys(d).forEach(function (f) { g[f] = d[f]; });
+    g.events.length = Math.min(g.events.length, snap.events);
+    g._rand.setState(snap.rng);
+    g.undo = null;
     return true;
   }
   function canHoldToken(cell, creature) {
@@ -279,6 +304,7 @@
   }
   function endTurn(g) {
     var h = g.held;
+    g.undo = null; // the next draw closes the undo window
     if (g.turn >= g.maxTurns) {
       // last turn: the season ends, no refill needed
       g.market.tiles[h.tileIdx] = null;
@@ -682,6 +708,40 @@
     return res;
   }
   function score(g) { return scoreBoard(g.board, g.nature, g.variants); }
+  // Per-item scores, as the marginal contribution of each piece: a tile's terrain points with it on the
+  // board minus without it, a token's creature points with it minus without it.
+  function terrainTotal(board) {
+    var n = 0;
+    TERRAINS.forEach(function (t) { var s = largestTerrainGroup(board, t); n += s + (s >= BIG_GROUP ? BIG_GROUP_BONUS : 0); });
+    return n;
+  }
+  function itemScores(board, variants) {
+    variants = variants || defaultVariants();
+    var out = {}, tt = terrainTotal(board), cs = {};
+    CREATURES.forEach(function (c) { cs[c] = CREATURE_SCORERS[c](board, variants[c] || 'A').points; });
+    Object.keys(board).forEach(function (k) {
+      var b2 = Object.assign({}, board); delete b2[k];
+      var e = { tile: tt - terrainTotal(b2), token: 0 }, cell = board[k];
+      if (cell.token) {
+        var b3 = Object.assign({}, board); b3[k] = Object.assign({}, cell, { token: null });
+        e.token = cs[cell.token] - CREATURE_SCORERS[cell.token](b3, variants[cell.token] || 'A').points;
+        e.hasToken = true;
+      }
+      out[k] = e;
+    });
+    return out;
+  }
+  // Non-zero changes for pieces present both before and after; `skip` lists pieces to leave out ('k:tile' / 'k:token').
+  function itemDeltas(before, after, skip) {
+    var out = [], skipSet = toSet(skip || []);
+    Object.keys(after).forEach(function (k) {
+      var a = after[k], b = before[k];
+      if (!b) return;
+      if (!skipSet[k + ':tile'] && a.tile !== b.tile) out.push({ k: k, kind: 'tile', delta: a.tile - b.tile });
+      if (a.hasToken && b.hasToken && !skipSet[k + ':token'] && a.token !== b.token) out.push({ k: k, kind: 'token', delta: a.token - b.token });
+    });
+    return out;
+  }
   // One scoring variant per creature, drawn at random.
   function drawVariants(rand) {
     var v = {};
@@ -902,7 +962,7 @@
     tileEdges: tileEdges, buildAllTiles: buildAllTiles, buildStarter: buildStarter,
     newGame: newGame, threeOfAKind: threeOfAKind, wipeThree: wipeThree, natureWipe: natureWipe,
     selectPair: selectPair, natureSelect: natureSelect, cancelSelection: cancelSelection,
-    isValidTilePos: isValidTilePos, validTilePositions: validTilePositions, placeTile: placeTile,
+    isValidTilePos: isValidTilePos, validTilePositions: validTilePositions, placeTile: placeTile, undo: undo, canUndo: canUndo,
     canHoldToken: canHoldToken, validTokenTargets: validTokenTargets, placeToken: placeToken, discardToken: discardToken,
     soloRefill: soloRefill, components: components,
     scoreHedgehog: scoreHedgehog, scoreBee: scoreBee, scoreFrog: scoreFrog, scoreRobin: scoreRobin, scoreButterfly: scoreButterfly,
@@ -911,7 +971,7 @@
     fullScoreCount: fullScoreCount, goalProgress: goalProgress, scenarioResult: scenarioResult,
     VARIANTS: VARIANTS, LETTERS: LETTERS, drawVariants: drawVariants, defaultVariants: defaultVariants,
     bestPartition: bestPartition, isBeeShape: isBeeShape, ringCentres: ringCentres, frogRuns: frogRuns, sightPairs: sightPairs,
-    largestTerrainGroup: largestTerrainGroup, scoreBoard: scoreBoard, score: score, ratingIndex: ratingIndex
+    largestTerrainGroup: largestTerrainGroup, scoreBoard: scoreBoard, score: score, itemScores: itemScores, itemDeltas: itemDeltas, ratingIndex: ratingIndex
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = HL;
   else root.HL = HL;
