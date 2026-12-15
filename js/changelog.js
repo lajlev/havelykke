@@ -4,6 +4,21 @@
 
   var CHANGELOG = [
     {
+      version: '1.9.0', date: '2026-12-15',
+      items: {
+        da: [
+          'Ny fortryd-knap: tag den sidst lagte flise tilbage, indtil du har lagt brikken.',
+          'Når du har lagt brikken, vises hele turens point: brikkens +N og +N/−N på de dyr, der ændrede point.',
+          'Juleudgaven: fliserne er nu gavepapir med hvert sit mønster, nye fliser og brikker pakkes ud, og pointene får sne og stjerner.'
+        ],
+        en: [
+          'New undo button: take back the tile you just placed until you place the token.',
+          'After placing the token, the whole turn’s score is shown: the token’s +N and +N/−N on the creatures whose points changed.',
+          'Christmas edition: tiles are now gift wrap with a pattern each, new tiles and tokens unwrap, and scores get snow and stars.'
+        ]
+      }
+    },
+    {
       version: '1.8.0', date: '2026-11-30',
       items: {
         da: [

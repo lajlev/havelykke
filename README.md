@@ -69,3 +69,7 @@ The current setup:
 To use your own project: create a Firebase project, add a Web app and copy its config into `js/firebase-config.js` (with `databaseId`), enable Google under Authentication, add your domain under Authorized domains, create a Firestore database (production mode, europe-west) and run `firebase deploy --only firestore`.
 
 **Note:** scores are submitted from the browser, so a technically minded player could fake a score within the rules' limits (0–250). That is accepted for a casual game.
+
+## Release notes / Changelog (required)
+
+**Every user-visible change must add an entry to the "What's new" log in `js/changelog.js`** (newest entry first, with Danish `da` and English `en` items, a bumped `version` and the `date`). The app version label and the "What's new" dialog read from that file, so update it in the same commit as the change.
